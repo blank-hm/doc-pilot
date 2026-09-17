@@ -1,0 +1,39 @@
+{
+  "name": "@knowledge-chat/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup src/index.ts --format esm --dts",
+    "start": "node dist/index.js",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "lint": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@knowledge-chat/shared": "workspace:*",
+    "@prisma/client": "^5.20.0",
+    "hono": "^4.6.0",
+    "@hono/node-server": "^1.13.0",
+    "openai": "^4.67.0",
+    "langchain": "^0.3.0",
+    "@langchain/community": "^0.3.0",
+    "@langchain/openai": "^0.3.0",
+    "pdf-parse": "^1.1.1",
+    "uuid": "^10.0.0",
+    "dotenv": "^16.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/uuid": "^10.0.0",
+    "@types/pdf-parse": "^1.1.4",
+    "prisma": "^5.20.0",
+    "tsup": "^8.3.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.0",
+    "vitest": "^2.1.0"
+  }
+}
