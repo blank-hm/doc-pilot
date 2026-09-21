@@ -53,11 +53,3 @@ export async function searchSimilar(
   return results;
 }
 
-/**
- * Initialize pgvector extension
- */
-export async function initVectorExtension(): Promise<void> {
-  await prisma.$executeRawUnsafe(
-    `CREATE EXTENSION IF NOT EXISTS vector`
-  );
-}

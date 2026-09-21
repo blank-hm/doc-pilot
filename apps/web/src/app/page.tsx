@@ -17,7 +17,7 @@ import {
   Loader2,
   Database,
 } from "lucide-react";
-import type { KnowledgeBase } from "@knowledge-chat/shared";
+import type { KnowledgeBase } from "@doc-pilot/shared";
 
 export default function Home() {
   const queryClient = useQueryClient();
@@ -77,7 +77,7 @@ export default function Home() {
           <div className="flex items-center justify-between">
             <h1 className="text-lg font-bold flex items-center gap-2">
               <Database className="w-5 h-5" />
-              Knowledge Chat
+              Doc Pilot
             </h1>
             <button
               onClick={() => setShowCreateKB(!showCreateKB)}
@@ -222,7 +222,7 @@ export default function Home() {
             <div className="text-center max-w-md">
               <Database className="w-16 h-16 mx-auto mb-4 opacity-20" />
               <h2 className="text-xl font-semibold mb-2">
-                欢迎使用 Knowledge Chat
+                欢迎使用 Doc Pilot
               </h2>
               <p className="text-sm">
                 基于 RAG 的知识库问答助手。选择或创建一个知识库开始使用。

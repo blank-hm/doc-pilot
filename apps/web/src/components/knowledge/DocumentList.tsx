@@ -6,7 +6,7 @@ import { apiClient } from "@/lib/api-client";
 import { useChatStore } from "@/stores/chatStore";
 import { formatFileSize, formatDateTime } from "@/lib/utils";
 import { Upload, File, Trash2, Loader2, CheckCircle, XCircle } from "lucide-react";
-import type { Document } from "@knowledge-chat/shared";
+import type { Document } from "@doc-pilot/shared";
 
 interface DocumentListProps {
   knowledgeBaseId: string;

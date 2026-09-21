@@ -1,15 +1,11 @@
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { config } from "dotenv";
 
 import health from "./routes/health.js";
 import documents from "./routes/documents.js";
 import chat from "./routes/chat.js";
 import { prisma } from "./db/client.js";
-
-// Load environment variables
-config();
 
 const app = new Hono();
 
@@ -74,7 +70,7 @@ app.delete("/api/knowledge-bases/:id", async (c) => {
 // Start server
 const port = parseInt(process.env.PORT || "4000", 10);
 
-console.log(`🚀 Knowledge Chat Server running on http://localhost:${port}`);
+console.log(`🚀 Doc Pilot Server running on http://localhost:${port}`);
 
 serve({
   fetch: app.fetch,

@@ -6,7 +6,7 @@ import { useChatStore } from "@/stores/chatStore";
 import { useChat } from "@/hooks/useChat";
 import { cn } from "@/lib/utils";
 import { MessageSquare, Plus, Trash2, Loader2 } from "lucide-react";
-import type { Conversation } from "@knowledge-chat/shared";
+import type { Conversation } from "@doc-pilot/shared";
 
 interface ConversationListProps {
   knowledgeBaseId: string;

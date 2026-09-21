@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { retrieveContext, type RetrievalResult } from "./retrievalService.js";
 import { prisma } from "../db/client.js";
-import { MAX_HISTORY } from "@knowledge-chat/shared";
+import { MAX_HISTORY } from "@doc-pilot/shared";
 
 const client = new OpenAI({
   apiKey: process.env.DEEPSEEK_API_KEY,

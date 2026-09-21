@@ -1,4 +1,4 @@
-export const APP_NAME = "Knowledge Chat";
+export const APP_NAME = "Doc Pilot";
 
 export const DOCUMENT_STATUS = {
   PROCESSING: "processing",

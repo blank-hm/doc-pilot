@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { prisma } from "../db/client.js";
 import { processDocument } from "../services/documentProcessor.js";
-import type { Document } from "@knowledge-chat/shared";
+import type { Document } from "@doc-pilot/shared";
 
 const documents = new Hono();
 

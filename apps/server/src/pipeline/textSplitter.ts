@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, CHUNK_OVERLAP } from "@knowledge-chat/shared";
+import { CHUNK_SIZE, CHUNK_OVERLAP } from "@doc-pilot/shared";
 
 export interface TextChunk {
   content: string;

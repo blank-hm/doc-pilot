@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { KnowledgeBase, Conversation, Message, MessageSource } from "@knowledge-chat/shared";
+import type { KnowledgeBase, Conversation, Message, MessageSource } from "@doc-pilot/shared";
 
 interface ChatState {
   // Current selections

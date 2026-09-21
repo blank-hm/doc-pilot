@@ -1,6 +1,6 @@
 "use client";
 
-import type { MessageSource } from "@knowledge-chat/shared";
+import type { MessageSource } from "@doc-pilot/shared";
 import { Bot } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 

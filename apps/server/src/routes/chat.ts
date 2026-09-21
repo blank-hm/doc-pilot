@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { prisma } from "../db/client.js";
 import { streamChat, generateConversationTitle } from "../services/chatService.js";
-import type { Message, Conversation } from "@knowledge-chat/shared";
+import type { Message, Conversation } from "@doc-pilot/shared";
 
 const chat = new Hono();
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { splitText } from "../../apps/server/src/pipeline/textSplitter";
+import { splitText } from "../../src/pipeline/textSplitter";
 
 describe("splitText", () => {
   it("should return empty array for empty text", () => {

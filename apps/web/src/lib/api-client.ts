@@ -1,4 +1,4 @@
-import type { ApiResponse } from "@knowledge-chat/shared";
+import type { ApiResponse } from "@doc-pilot/shared";
 
 const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
 
@@ -65,48 +65,4 @@ export const apiClient = {
   getMessages: (conversationId: string) =>
     request(`/api/chat/conversations/${conversationId}/messages`),
 
-  sendMessage: async function* (
-    conversationId: string,
-    message: string
-  ): AsyncGenerator<{ type: string; data: string }> {
-    const res = await fetch(
-      `${SERVER_URL}/api/chat/conversations/${conversationId}/messages`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message }),
-      }
-    );
-
-    if (!res.ok) {
-      throw new Error("Failed to send message");
-    }
-
-    const reader = res.body?.getReader();
-    if (!reader) throw new Error("No response body");
-
-    const decoder = new TextDecoder();
-    let buffer = "";
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() || "";
-
-      for (const line of lines) {
-        if (line.startsWith("event:")) {
-          const eventType = line.slice(6).trim();
-          // Next line should be data
-          continue;
-        }
-        if (line.startsWith("data:")) {
-          const data = line.slice(5).trim();
-          yield { type: "data", data };
-        }
-      }
-    }
-  },
 };

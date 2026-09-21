@@ -1,6 +1,6 @@
 import { generateEmbedding } from "./embeddingService.js";
 import { searchSimilar, type VectorSearchResult } from "../pipeline/vectorStore.js";
-import { TOP_K } from "@knowledge-chat/shared";
+import { TOP_K } from "@doc-pilot/shared";
 import { prisma } from "../db/client.js";
 
 export interface RetrievalResult {

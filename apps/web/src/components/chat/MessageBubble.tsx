@@ -1,6 +1,6 @@
 "use client";
 
-import type { Message } from "@knowledge-chat/shared";
+import type { Message } from "@doc-pilot/shared";
 import { cn } from "@/lib/utils";
 import { Bot, User } from "lucide-react";
 import ReactMarkdown from "react-markdown";

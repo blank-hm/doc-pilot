@@ -1,4 +1,4 @@
-# Knowledge Chat - 知识库问答助手
+# Doc Pilot - 知识库问答助手
 
 基于 RAG（检索增强生成）的知识库问答助手，支持文档上传、智能检索和 AI 对话。
 
@@ -38,7 +38,7 @@
 
 1. 克隆项目
 ```bash
-cd knowledge-chat
+cd doc-pilot
 ```
 
 2. 安装依赖
@@ -74,7 +74,7 @@ pnpm dev
 ## 项目结构
 
 ```
-knowledge-chat/
+doc-pilot/
 ├── apps/
 │   ├── web/              # 前端 Next.js 应用
 │   │   └── src/
