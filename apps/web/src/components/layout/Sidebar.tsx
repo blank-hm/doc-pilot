@@ -3,7 +3,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useChatStore } from "@/stores/chatStore";
-import { useChat } from "@/hooks/useChat";
 import { cn } from "@/lib/utils";
 import { MessageSquare, Plus, Trash2, Loader2 } from "lucide-react";
 import type { Conversation } from "@doc-pilot/shared";
@@ -15,7 +14,6 @@ interface ConversationListProps {
 export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
   const queryClient = useQueryClient();
   const { currentConversation, setCurrentConversation } = useChatStore();
-  const { loadMessages } = useChat();
 
   const { data: conversations, isLoading } = useQuery({
     queryKey: ["conversations", knowledgeBaseId],
@@ -37,8 +35,8 @@ export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
   };
 
   const handleSelect = (conv: Conversation) => {
+    // Message loading is handled by ChatWindow when currentConversation changes
     setCurrentConversation(conv);
-    loadMessages(conv.id);
   };
 
   const handleDelete = async (id: string, e: React.MouseEvent) => {

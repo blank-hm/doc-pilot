@@ -6,6 +6,7 @@ import health from "./routes/health.js";
 import documents from "./routes/documents.js";
 import chat from "./routes/chat.js";
 import config from "./routes/config.js";
+import logs from "./routes/logs.js";
 import { prisma } from "./db/client.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { setupErrorHandler } from "./middleware/error-handler.js";
@@ -25,6 +26,7 @@ app.route("/api/health", health);
 app.route("/api/documents", documents);
 app.route("/api/chat", chat);
 app.route("/api/config", config);
+app.route("/api/logs", logs);
 
 // Knowledge bases CRUD
 app.get("/api/knowledge-bases", async (c) => {

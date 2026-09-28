@@ -47,7 +47,7 @@ export interface Conversation {
 }
 
 // --- Message ---
-export type MessageRole = "user" | "assistant";
+export type MessageRole = "user" | "assistant" | "error";
 
 export interface MessageSource {
   chunkId: string;

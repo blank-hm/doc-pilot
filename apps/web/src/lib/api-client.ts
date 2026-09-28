@@ -1,5 +1,14 @@
 import type { ApiResponse, ProviderConfig } from "@doc-pilot/shared";
 
+export interface LogEntry {
+  id: number;
+  time: string;
+  level: string;
+  module?: string;
+  msg?: string;
+  data?: Record<string, unknown>;
+}
+
 const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
 
 async function request<T>(
@@ -73,4 +82,8 @@ export const apiClient = {
       method: "PUT",
       body: JSON.stringify({ provider }),
     }),
+
+  // Logs
+  getLogs: (limit = 200) =>
+    request<LogEntry[]>(`/api/logs?limit=${limit}`),
 };

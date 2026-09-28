@@ -46,9 +46,9 @@ export async function* streamChat(
     .map((s, i) => `[${i + 1}] 来源: ${s.documentName}\n${s.content}`)
     .join("\n\n");
 
-  // 4. Get conversation history
+  // 4. Get conversation history (exclude failure/error entries from LLM context)
   const history = await prisma.message.findMany({
-    where: { conversationId },
+    where: { conversationId, role: { in: ["user", "assistant"] } },
     orderBy: { createdAt: "asc" },
     take: MAX_HISTORY * 2,
   });
@@ -100,7 +100,7 @@ export async function generateConversationTitle(
   titleLog.info("generating conversation title");
 
   const messages = await prisma.message.findMany({
-    where: { conversationId },
+    where: { conversationId, role: { in: ["user", "assistant"] } },
     orderBy: { createdAt: "asc" },
     take: 2,
   });

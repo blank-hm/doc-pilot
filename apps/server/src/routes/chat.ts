@@ -147,7 +147,7 @@ chat.post("/conversations/:id/messages", async (c) => {
 
           // Auto-generate title for first exchange
           const msgCount = await prisma.message.count({
-            where: { conversationId },
+            where: { conversationId, role: { in: ["user", "assistant"] } },
           });
           if (msgCount === 2) {
             generateConversationTitle(conversationId).then((title) =>
@@ -172,9 +172,36 @@ chat.post("/conversations/:id/messages", async (c) => {
       }
     } catch (error) {
       log.error({ err: error, conversationId }, "chat stream error");
+      const status = (error as { status?: number })?.status;
+      const detail = error instanceof Error ? error.message : String(error);
+      const userMessage = "模型调用失败，已自动重试仍未成功，请稍后再试";
+
+      // Persist a failure message into the conversation history (role: "error")
+      let messageId: string | undefined;
+      const statusSuffix = status ? `（HTTP ${status}）` : "";
+      const content = `⚠️ 回复生成失败：${userMessage}${statusSuffix}\n\n错误详情：${detail}`;
+      try {
+        const saved = await prisma.message.create({
+          data: {
+            conversationId,
+            role: "error",
+            content,
+          },
+        });
+        messageId = saved.id;
+      } catch (saveErr) {
+        log.error({ err: saveErr, conversationId }, "failed to persist error message");
+      }
+
       await stream.writeSSE({
         event: "error",
-        data: JSON.stringify({ error: "Failed to generate response" }),
+        data: JSON.stringify({
+          error: userMessage,
+          detail,
+          status,
+          messageId,
+          content,
+        }),
       });
     }
   });

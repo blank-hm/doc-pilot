@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useChatStore } from "@/stores/chatStore";
@@ -8,6 +8,7 @@ import { ChatWindow } from "@/components/chat/ChatWindow";
 import { ConversationList } from "@/components/layout/Sidebar";
 import { DocumentList } from "@/components/knowledge/DocumentList";
 import { ModelSelector } from "@/components/layout/ModelSelector";
+import { LogsDrawer } from "@/components/layout/LogsDrawer";
 import { cn } from "@/lib/utils";
 import {
   BookOpen,
@@ -26,6 +27,9 @@ export default function Home() {
   const [showCreateKB, setShowCreateKB] = useState(false);
   const [newKBName, setNewKBName] = useState("");
   const [newKBDesc, setNewKBDesc] = useState("");
+  // Avoid SSR/client hydration mismatch from the persisted chat store
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const {
     currentKnowledgeBase,
@@ -69,6 +73,14 @@ export default function Home() {
       }
     },
   });
+
+  if (!mounted) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen">
@@ -169,9 +181,10 @@ export default function Home() {
           )}
         </div>
 
-        {/* Model Selector - Bottom */}
-        <div className="p-2 border-t">
+        {/* Model Selector & Logs - Bottom */}
+        <div className="p-2 border-t space-y-1">
           <ModelSelector />
+          <LogsDrawer />
         </div>
       </div>
 

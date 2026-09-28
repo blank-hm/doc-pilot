@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import type { LLMProvider } from "./types.js";
+import { withRetry } from "../lib/retry.js";
 
 /**
  * Google Gemini provider implementation (via OpenAI-compatible API)
@@ -21,11 +22,13 @@ export class GeminiProvider implements LLMProvider {
       baseURL:
         process.env.GEMINI_BASE_URL ||
         "https://generativelanguage.googleapis.com/v1beta/openai",
+      // Retries are handled explicitly by withRetry() for consistent logging/control
+      maxRetries: 0,
       ...(proxyUrl ? { httpAgent: new HttpsProxyAgent(proxyUrl) } : {}),
     });
 
     // Model names configurable via env to avoid code changes when Google retires models
-    this.chatModel = process.env.GEMINI_CHAT_MODEL || "gemini-3.8-flash";
+    this.chatModel = process.env.GEMINI_CHAT_MODEL || "gemini-flash-latest";
     this.embeddingModel =
       process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";
     this.embeddingDimensions = Number(process.env.GEMINI_EMBEDDING_DIMENSIONS) || 768;
@@ -38,31 +41,43 @@ export class GeminiProvider implements LLMProvider {
   async streamChat(
     messages: OpenAI.ChatCompletionMessageParam[]
   ): Promise<AsyncIterable<OpenAI.ChatCompletionChunk>> {
-    return this.client.chat.completions.create({
-      model: this.chatModel,
-      messages,
-      stream: true,
-    });
+    return withRetry(
+      () =>
+        this.client.chat.completions.create({
+          model: this.chatModel,
+          messages,
+          stream: true,
+        }),
+      { context: "gemini.streamChat" }
+    );
   }
 
   async createChatCompletion(options: {
     messages: OpenAI.ChatCompletionMessageParam[];
     maxTokens?: number;
   }): Promise<string> {
-    const response = await this.client.chat.completions.create({
-      model: this.chatModel,
-      messages: options.messages,
-      max_tokens: options.maxTokens,
-    });
+    const response = await withRetry(
+      () =>
+        this.client.chat.completions.create({
+          model: this.chatModel,
+          messages: options.messages,
+          max_tokens: options.maxTokens,
+        }),
+      { context: "gemini.createChatCompletion" }
+    );
     return response.choices[0]?.message?.content?.trim() || "";
   }
 
   async generateEmbedding(text: string): Promise<number[]> {
-    const response = await this.client.embeddings.create({
-      model: this.embeddingModel,
-      input: text.trim(),
-      dimensions: this.embeddingDimensions,
-    });
+    const response = await withRetry(
+      () =>
+        this.client.embeddings.create({
+          model: this.embeddingModel,
+          input: text.trim(),
+          dimensions: this.embeddingDimensions,
+        }),
+      { context: "gemini.generateEmbedding" }
+    );
     return response.data[0].embedding;
   }
 
@@ -72,11 +87,15 @@ export class GeminiProvider implements LLMProvider {
 
     for (let i = 0; i < texts.length; i += batchSize) {
       const batch = texts.slice(i, i + batchSize);
-      const response = await this.client.embeddings.create({
-        model: this.embeddingModel,
-        input: batch,
-        dimensions: this.embeddingDimensions,
-      });
+      const response = await withRetry(
+        () =>
+          this.client.embeddings.create({
+            model: this.embeddingModel,
+            input: batch,
+            dimensions: this.embeddingDimensions,
+          }),
+        { context: "gemini.generateEmbeddings" }
+      );
 
       const sorted = response.data.sort((a, b) => a.index - b.index);
       results.push(...sorted.map((item) => item.embedding));

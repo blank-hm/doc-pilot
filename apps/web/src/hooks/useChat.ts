@@ -3,6 +3,7 @@
 import { useCallback, useRef } from "react";
 import { useChatStore } from "@/stores/chatStore";
 import { apiClient } from "@/lib/api-client";
+import { toast } from "@/stores/toastStore";
 
 export function useChat() {
   const {
@@ -100,6 +101,34 @@ export function useChat() {
                 } catch {}
               } else if (currentEvent === "error") {
                 console.error("Stream error:", data);
+                let title = "模型调用失败，请稍后重试";
+                let detail: string | undefined;
+                let content: string | undefined;
+                let messageId: string | undefined;
+                try {
+                  const parsed = JSON.parse(data);
+                  if (parsed.error) title = parsed.error;
+                  content = parsed.content;
+                  messageId = parsed.messageId;
+                  detail = parsed.status
+                    ? `${parsed.detail || ""} (HTTP ${parsed.status})`.trim()
+                    : parsed.detail;
+                } catch {
+                  detail = data;
+                }
+                toast.error(title, detail);
+                // Write the failure into the conversation as a message
+                addMessage({
+                  id: messageId || `error-${Date.now()}`,
+                  conversationId: currentConversation.id,
+                  role: "error",
+                  content:
+                    content ||
+                    `⚠️ 回复生成失败：${title}${detail ? `\n\n错误详情：${detail}` : ""}`,
+                  sources: null,
+                  tokenUsage: null,
+                  createdAt: new Date().toISOString(),
+                });
               }
 
               currentEvent = "";
@@ -108,6 +137,17 @@ export function useChat() {
         }
       } catch (error) {
         console.error("Send message error:", error);
+        const detail = error instanceof Error ? error.message : String(error);
+        toast.error("消息发送失败", detail);
+        addMessage({
+          id: `error-${Date.now()}`,
+          conversationId: currentConversation.id,
+          role: "error",
+          content: `⚠️ 消息发送失败\n\n错误详情：${detail}`,
+          sources: null,
+          tokenUsage: null,
+          createdAt: new Date().toISOString(),
+        });
       } finally {
         setIsStreaming(false);
       }

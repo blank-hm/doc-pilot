@@ -13,6 +13,13 @@ export const requestLogger = createMiddleware(async (c, next) => {
 
   const method = c.req.method;
   const path = c.req.path;
+
+  // Skip logging for log polling requests to avoid noise
+  if (path === "/api/logs") {
+    await next();
+    return;
+  }
+
   const query = c.req.query();
   const reqLog = log.child({ reqId, method, path });
 

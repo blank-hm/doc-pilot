@@ -9,13 +9,21 @@ import { MessageInput } from "./MessageInput";
 import { Loader2 } from "lucide-react";
 
 export function ChatWindow() {
-  const { messages, streamingContent, isStreaming, streamingSources, sendMessage } = useChat();
+  const { messages, streamingContent, isStreaming, streamingSources, sendMessage, loadMessages } = useChat();
   const { currentConversation } = useChatStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const conversationId = currentConversation?.id;
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
+
+  // Load history when the active conversation changes (also restores after a hard refresh)
+  useEffect(() => {
+    if (conversationId) {
+      loadMessages(conversationId);
+    }
+  }, [conversationId, loadMessages]);
 
   useEffect(() => {
     scrollToBottom();
