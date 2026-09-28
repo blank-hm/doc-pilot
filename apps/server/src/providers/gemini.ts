@@ -8,9 +8,9 @@ import type { LLMProvider } from "./types.js";
 export class GeminiProvider implements LLMProvider {
   readonly name = "gemini";
   readonly displayName = "Google Gemini";
-  readonly chatModel = "gemini-2.0-flash";
-  readonly embeddingModel = "gemini-embedding-001";
-  readonly embeddingDimensions = 768;
+  readonly chatModel: string;
+  readonly embeddingModel: string;
+  readonly embeddingDimensions: number;
 
   private client: OpenAI;
 
@@ -23,6 +23,12 @@ export class GeminiProvider implements LLMProvider {
         "https://generativelanguage.googleapis.com/v1beta/openai",
       ...(proxyUrl ? { httpAgent: new HttpsProxyAgent(proxyUrl) } : {}),
     });
+
+    // Model names configurable via env to avoid code changes when Google retires models
+    this.chatModel = process.env.GEMINI_CHAT_MODEL || "gemini-3.8-flash";
+    this.embeddingModel =
+      process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";
+    this.embeddingDimensions = Number(process.env.GEMINI_EMBEDDING_DIMENSIONS) || 768;
   }
 
   getClient(): OpenAI {
