@@ -1,0 +1,81 @@
+import OpenAI from "openai";
+import { HttpsProxyAgent } from "https-proxy-agent";
+import type { LLMProvider } from "./types.js";
+
+/**
+ * Google Gemini provider implementation (via OpenAI-compatible API)
+ */
+export class GeminiProvider implements LLMProvider {
+  readonly name = "gemini";
+  readonly displayName = "Google Gemini";
+  readonly chatModel = "gemini-2.0-flash";
+  readonly embeddingModel = "gemini-embedding-001";
+  readonly embeddingDimensions = 768;
+
+  private client: OpenAI;
+
+  constructor() {
+    const proxyUrl = process.env.HTTPS_PROXY || process.env.HTTP_PROXY;
+    this.client = new OpenAI({
+      apiKey: process.env.GEMINI_API_KEY,
+      baseURL:
+        process.env.GEMINI_BASE_URL ||
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+      ...(proxyUrl ? { httpAgent: new HttpsProxyAgent(proxyUrl) } : {}),
+    });
+  }
+
+  getClient(): OpenAI {
+    return this.client;
+  }
+
+  async streamChat(
+    messages: OpenAI.ChatCompletionMessageParam[]
+  ): Promise<AsyncIterable<OpenAI.ChatCompletionChunk>> {
+    return this.client.chat.completions.create({
+      model: this.chatModel,
+      messages,
+      stream: true,
+    });
+  }
+
+  async createChatCompletion(options: {
+    messages: OpenAI.ChatCompletionMessageParam[];
+    maxTokens?: number;
+  }): Promise<string> {
+    const response = await this.client.chat.completions.create({
+      model: this.chatModel,
+      messages: options.messages,
+      max_tokens: options.maxTokens,
+    });
+    return response.choices[0]?.message?.content?.trim() || "";
+  }
+
+  async generateEmbedding(text: string): Promise<number[]> {
+    const response = await this.client.embeddings.create({
+      model: this.embeddingModel,
+      input: text.trim(),
+      dimensions: this.embeddingDimensions,
+    });
+    return response.data[0].embedding;
+  }
+
+  async generateEmbeddings(texts: string[]): Promise<number[][]> {
+    const batchSize = 20;
+    const results: number[][] = [];
+
+    for (let i = 0; i < texts.length; i += batchSize) {
+      const batch = texts.slice(i, i + batchSize);
+      const response = await this.client.embeddings.create({
+        model: this.embeddingModel,
+        input: batch,
+        dimensions: this.embeddingDimensions,
+      });
+
+      const sorted = response.data.sort((a, b) => a.index - b.index);
+      results.push(...sorted.map((item) => item.embedding));
+    }
+
+    return results;
+  }
+}

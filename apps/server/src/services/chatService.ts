@@ -2,13 +2,7 @@ import OpenAI from "openai";
 import { retrieveContext, type RetrievalResult } from "./retrievalService.js";
 import { prisma } from "../db/client.js";
 import { MAX_HISTORY } from "@doc-pilot/shared";
-
-const client = new OpenAI({
-  apiKey: process.env.DEEPSEEK_API_KEY,
-  baseURL: process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com",
-});
-
-const CHAT_MODEL = "deepseek-chat";
+import { providerManager } from "../providers/providerManager.js";
 
 const SYSTEM_PROMPT = `你是一个知识库问答助手。请基于以下上下文回答用户的问题。
 如果上下文中没有相关信息，请如实说明，不要编造答案。
@@ -68,12 +62,9 @@ export async function* streamChat(
     },
   ];
 
-  // 6. Stream response from DeepSeek
-  const stream = await client.chat.completions.create({
-    model: CHAT_MODEL,
-    messages,
-    stream: true,
-  });
+  // 6. Stream response from active provider
+  const provider = providerManager.getProvider();
+  const stream = await provider.streamChat(messages);
 
   let tokenUsage = 0;
 
@@ -104,8 +95,8 @@ export async function generateConversationTitle(
 
   if (messages.length < 2) return "New Chat";
 
-  const response = await client.chat.completions.create({
-    model: CHAT_MODEL,
+  const provider = providerManager.getProvider();
+  return provider.createChatCompletion({
     messages: [
       {
         role: "system",
@@ -120,8 +111,6 @@ export async function generateConversationTitle(
         content: messages[1].content.slice(0, 200),
       },
     ],
-    max_tokens: 50,
+    maxTokens: 50,
   });
-
-  return response.choices[0]?.message?.content?.trim() || "New Chat";
 }

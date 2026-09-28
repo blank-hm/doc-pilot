@@ -5,6 +5,7 @@ import { cors } from "hono/cors";
 import health from "./routes/health.js";
 import documents from "./routes/documents.js";
 import chat from "./routes/chat.js";
+import config from "./routes/config.js";
 import { prisma } from "./db/client.js";
 
 const app = new Hono();
@@ -16,6 +17,7 @@ app.use("/*", cors());
 app.route("/api/health", health);
 app.route("/api/documents", documents);
 app.route("/api/chat", chat);
+app.route("/api/config", config);
 
 // Knowledge bases CRUD
 app.get("/api/knowledge-bases", async (c) => {

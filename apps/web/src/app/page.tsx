@@ -7,6 +7,7 @@ import { useChatStore } from "@/stores/chatStore";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 import { ConversationList } from "@/components/layout/Sidebar";
 import { DocumentList } from "@/components/knowledge/DocumentList";
+import { ModelSelector } from "@/components/layout/ModelSelector";
 import { cn } from "@/lib/utils";
 import {
   BookOpen,
@@ -166,6 +167,11 @@ export default function Home() {
               创建知识库开始使用
             </p>
           )}
+        </div>
+
+        {/* Model Selector - Bottom */}
+        <div className="p-2 border-t">
+          <ModelSelector />
         </div>
       </div>
 

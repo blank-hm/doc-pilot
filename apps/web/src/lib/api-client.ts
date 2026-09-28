@@ -1,4 +1,4 @@
-import type { ApiResponse } from "@doc-pilot/shared";
+import type { ApiResponse, ProviderConfig } from "@doc-pilot/shared";
 
 const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
 
@@ -65,4 +65,12 @@ export const apiClient = {
   getMessages: (conversationId: string) =>
     request(`/api/chat/conversations/${conversationId}/messages`),
 
+  // Config
+  getProviderConfig: () => request<ProviderConfig>("/api/config/provider"),
+
+  switchProvider: (provider: string) =>
+    request<ProviderConfig>("/api/config/provider", {
+      method: "PUT",
+      body: JSON.stringify({ provider }),
+    }),
 };

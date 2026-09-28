@@ -18,10 +18,14 @@ export async function processDocument(
 ): Promise<void> {
   try {
     // 1. Parse document to text
+    console.log(`[Document ${documentId}] Step 1: Parsing document (type: ${fileType})...`);
     const text = await parseDocument(buffer, fileType);
+    console.log(`[Document ${documentId}] Parsed ${text.length} characters`);
 
     // 2. Split text into chunks
+    console.log(`[Document ${documentId}] Step 2: Splitting text...`);
     const chunks = splitText(text);
+    console.log(`[Document ${documentId}] Split into ${chunks.length} chunks`);
 
     if (chunks.length === 0) {
       await prisma.document.update({
@@ -32,6 +36,7 @@ export async function processDocument(
     }
 
     // 3. Create chunk records in database
+    console.log(`[Document ${documentId}] Step 3: Creating chunk records...`);
     const createdChunks = await Promise.all(
       chunks.map((chunk) =>
         prisma.documentChunk.create({
@@ -45,11 +50,13 @@ export async function processDocument(
     );
 
     // 4. Generate embeddings for all chunks
+    console.log(`[Document ${documentId}] Step 4: Generating embeddings for ${chunks.length} chunks...`);
     const embeddings = await generateEmbeddings(
       chunks.map((c) => c.content)
     );
 
     // 5. Store embeddings
+    console.log(`[Document ${documentId}] Step 5: Storing embeddings...`);
     await Promise.all(
       createdChunks.map((chunk, i) =>
         storeEmbedding(chunk.id, embeddings[i])
@@ -57,6 +64,7 @@ export async function processDocument(
     );
 
     // 6. Update document status
+    console.log(`[Document ${documentId}] Step 6: Updating document status to ready`);
     await prisma.document.update({
       where: { id: documentId },
       data: {
@@ -66,9 +74,13 @@ export async function processDocument(
     });
   } catch (error) {
     console.error(`Failed to process document ${documentId}:`, error);
-    await prisma.document.update({
-      where: { id: documentId },
-      data: { status: "failed" },
-    });
+    try {
+      await prisma.document.update({
+        where: { id: documentId },
+        data: { status: "failed" },
+      });
+    } catch (updateError) {
+      console.error(`Failed to update document ${documentId} status to failed:`, updateError);
+    }
   }
 }

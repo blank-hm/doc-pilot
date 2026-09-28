@@ -41,7 +41,7 @@ model DocumentChunk {
   id         String   @id @default(uuid())
   documentId String   @map("document_id")
   content    String
-  embedding  Unsupported("vector(1024)")?
+  embedding  Unsupported("vector(768)")?
   chunkIndex Int      @map("chunk_index")
   metadata   Json?
   createdAt  DateTime @default(now()) @map("created_at")

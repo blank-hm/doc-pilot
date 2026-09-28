@@ -86,3 +86,18 @@ export interface ApiResponse<T> {
   data: T;
   error?: string;
 }
+
+// --- Provider Config ---
+export type ProviderName = "deepseek" | "gemini";
+
+export interface ProviderInfo {
+  name: string;
+  displayName: string;
+  chatModel?: string;
+  embeddingModel?: string;
+}
+
+export interface ProviderConfig {
+  activeProvider: ProviderInfo;
+  availableProviders: ProviderInfo[];
+}

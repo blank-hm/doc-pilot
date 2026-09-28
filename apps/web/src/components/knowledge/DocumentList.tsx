@@ -22,6 +22,9 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
       const res = await apiClient.getDocuments(knowledgeBaseId);
       return res.data as Document[];
     },
+    // Poll while any document is still processing so the status auto-updates
+    refetchInterval: (query) =>
+      query.state.data?.some((doc) => doc.status === "processing") ? 2000 : false,
   });
 
   const uploadMutation = useMutation({
@@ -76,7 +79,7 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
   return (
     <div className="space-y-4">
       {/* Upload */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col items-start gap-1.5">
         <input
           ref={fileInputRef}
           type="file"
