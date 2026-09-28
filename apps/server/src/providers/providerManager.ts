@@ -1,6 +1,9 @@
 import type { LLMProvider } from "./types.js";
 import { DeepSeekProvider } from "./deepseek.js";
 import { GeminiProvider } from "./gemini.js";
+import { createChildLogger } from "../lib/logger.js";
+
+const log = createChildLogger("provider");
 
 export type ProviderName = "deepseek" | "gemini";
 
@@ -21,6 +24,7 @@ class ProviderManager {
     // Default to DeepSeek, or use env-configured provider
     const defaultProvider = (process.env.DEFAULT_PROVIDER as ProviderName) || "deepseek";
     this.activeProvider = this.createProvider(defaultProvider);
+    log.info({ provider: defaultProvider }, "provider manager initialized");
   }
 
   private createProvider(name: ProviderName): LLMProvider {
@@ -43,6 +47,7 @@ class ProviderManager {
    */
   setProvider(name: ProviderName): LLMProvider {
     this.activeProvider = this.createProvider(name);
+    log.info({ provider: name }, "provider switched");
     return this.activeProvider;
   }
 

@@ -3,6 +3,9 @@ import { retrieveContext, type RetrievalResult } from "./retrievalService.js";
 import { prisma } from "../db/client.js";
 import { MAX_HISTORY } from "@doc-pilot/shared";
 import { providerManager } from "../providers/providerManager.js";
+import { createChildLogger } from "../lib/logger.js";
+
+const log = createChildLogger("chat");
 
 const SYSTEM_PROMPT = `你是一个知识库问答助手。请基于以下上下文回答用户的问题。
 如果上下文中没有相关信息，请如实说明，不要编造答案。
@@ -18,6 +21,9 @@ export async function* streamChat(
   conversationId: string,
   userMessage: string
 ): AsyncGenerator<string, { sources: RetrievalResult[]; tokenUsage: number }, void> {
+  const chatLog = log.child({ conversationId });
+  chatLog.info("starting chat stream");
+
   // 1. Get conversation and knowledge base
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },
@@ -33,6 +39,7 @@ export async function* streamChat(
     userMessage,
     conversation.knowledgeBaseId
   );
+  chatLog.info({ sourceCount: sources.length }, "context retrieved");
 
   // 3. Build context string
   const contextStr = sources
@@ -64,6 +71,7 @@ export async function* streamChat(
 
   // 6. Stream response from active provider
   const provider = providerManager.getProvider();
+  chatLog.info({ provider: provider.name }, "streaming response");
   const stream = await provider.streamChat(messages);
 
   let tokenUsage = 0;
@@ -78,6 +86,7 @@ export async function* streamChat(
     }
   }
 
+  chatLog.info({ tokenUsage }, "chat stream complete");
   return { sources, tokenUsage };
 }
 
@@ -87,6 +96,9 @@ export async function* streamChat(
 export async function generateConversationTitle(
   conversationId: string
 ): Promise<string> {
+  const titleLog = log.child({ conversationId });
+  titleLog.info("generating conversation title");
+
   const messages = await prisma.message.findMany({
     where: { conversationId },
     orderBy: { createdAt: "asc" },
@@ -96,7 +108,7 @@ export async function generateConversationTitle(
   if (messages.length < 2) return "New Chat";
 
   const provider = providerManager.getProvider();
-  return provider.createChatCompletion({
+  const title = await provider.createChatCompletion({
     messages: [
       {
         role: "system",
@@ -113,4 +125,7 @@ export async function generateConversationTitle(
     ],
     maxTokens: 50,
   });
+
+  titleLog.info({ title }, "conversation title generated");
+  return title;
 }

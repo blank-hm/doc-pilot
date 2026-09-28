@@ -3,6 +3,9 @@ import { parseDocument } from "../pipeline/pdfParser.js";
 import { splitText } from "../pipeline/textSplitter.js";
 import { generateEmbeddings } from "./embeddingService.js";
 import { storeEmbedding } from "../pipeline/vectorStore.js";
+import { createChildLogger } from "../lib/logger.js";
+
+const log = createChildLogger("documentProcessor");
 
 /**
  * Process an uploaded document:
@@ -16,16 +19,15 @@ export async function processDocument(
   buffer: Buffer,
   fileType: string
 ): Promise<void> {
+  const docLog = log.child({ documentId });
   try {
-    // 1. Parse document to text
-    console.log(`[Document ${documentId}] Step 1: Parsing document (type: ${fileType})...`);
+    docLog.info({ fileType }, "parsing document");
     const text = await parseDocument(buffer, fileType);
-    console.log(`[Document ${documentId}] Parsed ${text.length} characters`);
+    docLog.info({ textLength: text.length }, "document parsed");
 
-    // 2. Split text into chunks
-    console.log(`[Document ${documentId}] Step 2: Splitting text...`);
+    docLog.info("splitting text into chunks");
     const chunks = splitText(text);
-    console.log(`[Document ${documentId}] Split into ${chunks.length} chunks`);
+    docLog.info({ chunkCount: chunks.length }, "text split complete");
 
     if (chunks.length === 0) {
       await prisma.document.update({
@@ -35,8 +37,7 @@ export async function processDocument(
       return;
     }
 
-    // 3. Create chunk records in database
-    console.log(`[Document ${documentId}] Step 3: Creating chunk records...`);
+    docLog.info("creating chunk records in database");
     const createdChunks = await Promise.all(
       chunks.map((chunk) =>
         prisma.documentChunk.create({
@@ -49,22 +50,19 @@ export async function processDocument(
       )
     );
 
-    // 4. Generate embeddings for all chunks
-    console.log(`[Document ${documentId}] Step 4: Generating embeddings for ${chunks.length} chunks...`);
+    docLog.info({ chunkCount: chunks.length }, "generating embeddings");
     const embeddings = await generateEmbeddings(
       chunks.map((c) => c.content)
     );
 
-    // 5. Store embeddings
-    console.log(`[Document ${documentId}] Step 5: Storing embeddings...`);
+    docLog.info("storing embeddings in vector store");
     await Promise.all(
       createdChunks.map((chunk, i) =>
         storeEmbedding(chunk.id, embeddings[i])
       )
     );
 
-    // 6. Update document status
-    console.log(`[Document ${documentId}] Step 6: Updating document status to ready`);
+    docLog.info({ chunkCount: chunks.length }, "document processing complete");
     await prisma.document.update({
       where: { id: documentId },
       data: {
@@ -73,14 +71,14 @@ export async function processDocument(
       },
     });
   } catch (error) {
-    console.error(`Failed to process document ${documentId}:`, error);
+    docLog.error({ err: error }, "failed to process document");
     try {
       await prisma.document.update({
         where: { id: documentId },
         data: { status: "failed" },
       });
     } catch (updateError) {
-      console.error(`Failed to update document ${documentId} status to failed:`, updateError);
+      docLog.error({ err: updateError }, "failed to update document status to failed");
     }
   }
 }

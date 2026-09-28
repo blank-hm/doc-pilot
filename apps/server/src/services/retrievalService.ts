@@ -2,6 +2,9 @@ import { generateEmbedding } from "./embeddingService.js";
 import { searchSimilar, type VectorSearchResult } from "../pipeline/vectorStore.js";
 import { TOP_K } from "@doc-pilot/shared";
 import { prisma } from "../db/client.js";
+import { createChildLogger } from "../lib/logger.js";
+
+const log = createChildLogger("retrieval");
 
 export interface RetrievalResult {
   chunkId: string;
@@ -19,6 +22,8 @@ export async function retrieveContext(
   knowledgeBaseId: string,
   topK: number = TOP_K
 ): Promise<RetrievalResult[]> {
+  log.info({ knowledgeBaseId, topK, queryLength: query.length }, "retrieving context");
+
   // 1. Generate embedding for the query
   const queryEmbedding = await generateEmbedding(query);
 
@@ -38,11 +43,14 @@ export async function retrieveContext(
 
   const docMap = new Map(documents.map((d) => [d.id, d.filename]));
 
-  return results.map((r) => ({
+  const enriched = results.map((r) => ({
     chunkId: r.id,
     documentId: r.documentId,
     documentName: docMap.get(r.documentId) || "Unknown",
     content: r.content,
     score: r.score,
   }));
+
+  log.info({ resultCount: enriched.length }, "context retrieval complete");
+  return enriched;
 }

@@ -1,7 +1,10 @@
 import { Hono } from "hono";
 import { prisma } from "../db/client.js";
 import { processDocument } from "../services/documentProcessor.js";
+import { createChildLogger } from "../lib/logger.js";
 import type { Document } from "@doc-pilot/shared";
+
+const log = createChildLogger("documents-route");
 
 const documents = new Hono();
 
@@ -57,7 +60,9 @@ documents.post("/upload", async (c) => {
   const buffer = Buffer.from(arrayBuffer);
 
   // Process asynchronously (don't block the response)
-  processDocument(doc.id, buffer, file.type).catch(console.error);
+  processDocument(doc.id, buffer, file.type).catch((err) =>
+    log.error({ err, documentId: doc.id }, "async document processing failed")
+  );
 
   const mapped: Document = {
     id: doc.id,

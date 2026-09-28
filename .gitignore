@@ -42,5 +42,8 @@ apps/server/prisma/migrations/
 # Test coverage
 coverage/
 
+# Logs
+logs/
+
 # docs
 docs/

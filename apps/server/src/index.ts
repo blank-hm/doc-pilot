@@ -7,11 +7,18 @@ import documents from "./routes/documents.js";
 import chat from "./routes/chat.js";
 import config from "./routes/config.js";
 import { prisma } from "./db/client.js";
+import { requestLogger } from "./middleware/request-logger.js";
+import { setupErrorHandler } from "./middleware/error-handler.js";
+import { logger } from "./lib/logger.js";
 
 const app = new Hono();
 
+// Error handling
+setupErrorHandler(app);
+
 // Middleware
 app.use("/*", cors());
+app.use("/*", requestLogger);
 
 // Routes
 app.route("/api/health", health);
@@ -72,7 +79,7 @@ app.delete("/api/knowledge-bases/:id", async (c) => {
 // Start server
 const port = parseInt(process.env.PORT || "4000", 10);
 
-console.log(`🚀 Doc Pilot Server running on http://localhost:${port}`);
+logger.info({ port }, `Doc Pilot Server running on http://localhost:${port}`);
 
 serve({
   fetch: app.fetch,

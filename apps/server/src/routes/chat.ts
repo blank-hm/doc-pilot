@@ -2,7 +2,10 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { prisma } from "../db/client.js";
 import { streamChat, generateConversationTitle } from "../services/chatService.js";
+import { createChildLogger } from "../lib/logger.js";
 import type { Message, Conversation } from "@doc-pilot/shared";
+
+const log = createChildLogger("chat-route");
 
 const chat = new Hono();
 
@@ -168,7 +171,7 @@ chat.post("/conversations/:id/messages", async (c) => {
         });
       }
     } catch (error) {
-      console.error("Chat stream error:", error);
+      log.error({ err: error, conversationId }, "chat stream error");
       await stream.writeSSE({
         event: "error",
         data: JSON.stringify({ error: "Failed to generate response" }),
