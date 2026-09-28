@@ -38,6 +38,7 @@ pnpm-debug.log*
 # Prisma
 apps/server/prisma/*.db
 apps/server/prisma/migrations/
+apps/server/src/generated/
 
 # Test coverage
 coverage/

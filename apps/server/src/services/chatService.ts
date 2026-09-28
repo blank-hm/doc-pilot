@@ -4,6 +4,7 @@ import { prisma } from "../db/client.js";
 import { MAX_HISTORY } from "@doc-pilot/shared";
 import { providerManager } from "../providers/providerManager.js";
 import { createChildLogger } from "../lib/logger.js";
+import { recordLlmCall } from "../lib/observability.js";
 
 const log = createChildLogger("chat");
 
@@ -14,8 +15,78 @@ const SYSTEM_PROMPT = `你是一个知识库问答助手。请基于以下上下
 上下文：
 {context}`;
 
+const CONDENSE_SYSTEM_PROMPT = `你是检索查询改写助手。请根据对话历史，把用户最新的问题改写成一个不依赖上下文、可独立用于检索的完整问题。
+要求：
+- 补全指代（如“它”“这个”“第二点”等）与省略信息。
+- 只输出改写后的问题本身，不要任何解释、前缀或引号。
+- 如果最新问题本身已经足够独立，直接原样输出。`;
+
+type HistoryMessage = { role: string; content: string };
+
 /**
- * Stream a chat response using RAG
+ * Rewrite a follow-up question into a standalone retrieval query using the
+ * recent conversation history (multi-turn coreference resolution).
+ *
+ * Pure vector/keyword retrieval on a raw follow-up like "那第二点呢?" fails
+ * because it lacks context. We condense it first. Skipped for the first turn
+ * (no history) to avoid an extra LLM call; any failure falls back to the
+ * original query so retrieval is never blocked.
+ */
+async function condenseQuery(
+  userMessage: string,
+  history: HistoryMessage[],
+  conversationId: string
+): Promise<string> {
+  if (history.length === 0) return userMessage;
+
+  const provider = providerManager.getProvider();
+  const recent = history.slice(-6);
+  const transcript = recent
+    .map((m) => `${m.role === "user" ? "用户" : "助手"}: ${m.content.slice(0, 300)}`)
+    .join("\n");
+  const promptText = `对话历史：\n${transcript}\n\n用户最新问题：${userMessage}\n\n改写后的独立问题：`;
+
+  const start = Date.now();
+  try {
+    const rewritten = await provider.createChatCompletion({
+      messages: [
+        { role: "system", content: CONDENSE_SYSTEM_PROMPT },
+        { role: "user", content: promptText },
+      ],
+      maxTokens: 100,
+    });
+    const result = rewritten.trim();
+    recordLlmCall({
+      provider: provider.name,
+      model: provider.chatModel,
+      operation: "query-rewrite",
+      latencyMs: Date.now() - start,
+      conversationId,
+      promptText,
+      completionText: result,
+      status: "success",
+    });
+    return result || userMessage;
+  } catch (err) {
+    recordLlmCall({
+      provider: provider.name,
+      model: provider.chatModel,
+      operation: "query-rewrite",
+      latencyMs: Date.now() - start,
+      conversationId,
+      promptText,
+      status: "error",
+      error: err instanceof Error ? err.message : String(err),
+    });
+    log.warn({ err, conversationId }, "query condensation failed, using original query");
+    return userMessage;
+  }
+}
+
+/**
+ * Stream a chat response using RAG.
+ * Pipeline: load history → condense follow-up query → hybrid retrieval →
+ * build prompt → stream from the active provider, recording observability.
  */
 export async function* streamChat(
   conversationId: string,
@@ -34,26 +105,33 @@ export async function* streamChat(
     throw new Error("Conversation not found");
   }
 
-  // 2. Retrieve relevant context
-  const sources = await retrieveContext(
-    userMessage,
-    conversation.knowledgeBaseId
-  );
-  chatLog.info({ sourceCount: sources.length }, "context retrieved");
-
-  // 3. Build context string
-  const contextStr = sources
-    .map((s, i) => `[${i + 1}] 来源: ${s.documentName}\n${s.content}`)
-    .join("\n\n");
-
-  // 4. Get conversation history (exclude failure/error entries from LLM context)
+  // 2. Load history first (also reused for query condensation below).
+  //    Error/failure entries are excluded from LLM context.
   const history = await prisma.message.findMany({
     where: { conversationId, role: { in: ["user", "assistant"] } },
     orderBy: { createdAt: "asc" },
     take: MAX_HISTORY * 2,
   });
 
-  // 5. Build messages
+  // 3. Condense a follow-up question into a standalone retrieval query
+  const retrievalQuery = await condenseQuery(userMessage, history, conversationId);
+  if (retrievalQuery !== userMessage) {
+    chatLog.info(
+      { original: userMessage, rewritten: retrievalQuery },
+      "query condensed for retrieval"
+    );
+  }
+
+  // 4. Hybrid retrieval using the condensed query
+  const sources = await retrieveContext(retrievalQuery, conversation.knowledgeBaseId);
+  chatLog.info({ sourceCount: sources.length }, "context retrieved");
+
+  // 5. Build context string
+  const contextStr = sources
+    .map((s, i) => `[${i + 1}] 来源: ${s.documentName}\n${s.content}`)
+    .join("\n\n");
+
+  // 6. Build messages (the LLM sees the ORIGINAL user message, not the rewrite)
   const messages: OpenAI.ChatCompletionMessageParam[] = [
     {
       role: "system",
@@ -69,25 +147,49 @@ export async function* streamChat(
     },
   ];
 
-  // 6. Stream response from active provider
+  // 7. Stream response from active provider
   const provider = providerManager.getProvider();
   chatLog.info({ provider: provider.name }, "streaming response");
+  const start = Date.now();
   const stream = await provider.streamChat(messages);
 
-  let tokenUsage = 0;
+  let reportedTokens = 0;
+  let assistantText = "";
 
   for await (const chunk of stream) {
     const content = chunk.choices[0]?.delta?.content || "";
     if (content) {
+      assistantText += content;
       yield content;
     }
     if (chunk.usage) {
-      tokenUsage = chunk.usage.total_tokens;
+      reportedTokens = chunk.usage.total_tokens;
     }
   }
+  const latencyMs = Date.now() - start;
 
-  chatLog.info({ tokenUsage }, "chat stream complete");
-  return { sources, tokenUsage };
+  // 8. Observability: record the chat call (token usage + latency + cost)
+  const promptText = messages
+    .map((m) => (typeof m.content === "string" ? m.content : ""))
+    .join("\n");
+  const trace = recordLlmCall({
+    provider: provider.name,
+    model: provider.chatModel,
+    operation: "chat",
+    latencyMs,
+    conversationId,
+    totalTokens: reportedTokens || undefined,
+    promptText,
+    completionText: assistantText,
+    status: "success",
+    meta: { sourceCount: sources.length, queryRewritten: retrievalQuery !== userMessage },
+  });
+
+  chatLog.info(
+    { tokenUsage: trace.totalTokens, latencyMs, estimatedCostUsd: trace.estimatedCostUsd },
+    "chat stream complete"
+  );
+  return { sources, tokenUsage: trace.totalTokens };
 }
 
 /**
@@ -108,22 +210,30 @@ export async function generateConversationTitle(
   if (messages.length < 2) return "New Chat";
 
   const provider = providerManager.getProvider();
+  const promptMessages: OpenAI.ChatCompletionMessageParam[] = [
+    {
+      role: "system",
+      content: "请根据以下对话内容生成一个简短的标题（不超过20个字）。只返回标题，不要其他内容。",
+    },
+    { role: "user", content: messages[0].content },
+    { role: "assistant", content: messages[1].content.slice(0, 200) },
+  ];
+
+  const start = Date.now();
   const title = await provider.createChatCompletion({
-    messages: [
-      {
-        role: "system",
-        content: "请根据以下对话内容生成一个简短的标题（不超过20个字）。只返回标题，不要其他内容。",
-      },
-      {
-        role: "user",
-        content: messages[0].content,
-      },
-      {
-        role: "assistant",
-        content: messages[1].content.slice(0, 200),
-      },
-    ],
+    messages: promptMessages,
     maxTokens: 50,
+  });
+
+  recordLlmCall({
+    provider: provider.name,
+    model: provider.chatModel,
+    operation: "title",
+    latencyMs: Date.now() - start,
+    conversationId,
+    promptText: promptMessages.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n"),
+    completionText: title,
+    status: "success",
   });
 
   titleLog.info({ title }, "conversation title generated");

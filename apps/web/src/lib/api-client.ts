@@ -9,6 +9,32 @@ export interface LogEntry {
   data?: Record<string, unknown>;
 }
 
+export interface LlmCall {
+  id: number;
+  ts: string;
+  provider: string;
+  model: string;
+  operation: string;
+  latencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  status: "success" | "error";
+  conversationId?: string;
+  error?: string;
+  meta?: Record<string, unknown>;
+}
+
+export interface LlmStats {
+  totalCalls: number;
+  successCalls: number;
+  errorCalls: number;
+  totalTokens: number;
+  totalCostUsd: number;
+  avgLatencyMs: number;
+}
+
 const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
 
 async function request<T>(
@@ -86,4 +112,10 @@ export const apiClient = {
   // Logs
   getLogs: (limit = 200) =>
     request<LogEntry[]>(`/api/logs?limit=${limit}`),
+
+  // LLM observability (call traces + aggregate stats)
+  getLlmCalls: (limit = 100) =>
+    request<{ calls: LlmCall[]; stats: LlmStats }>(
+      `/api/logs/llm-calls?limit=${limit}`
+    ),
 };

@@ -14,8 +14,8 @@ export const requestLogger = createMiddleware(async (c, next) => {
   const method = c.req.method;
   const path = c.req.path;
 
-  // Skip logging for log polling requests to avoid noise
-  if (path === "/api/logs") {
+  // Skip logging for log/observability polling requests to avoid noise
+  if (path === "/api/logs" || path.startsWith("/api/logs/")) {
     await next();
     return;
   }
