@@ -1,0 +1,97 @@
+"use client";
+
+import { cn } from "@/lib/utils";
+import { useUiStore } from "@/stores/uiStore";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  MessageSquare,
+  FileText,
+  Layers,
+  BarChart3,
+  ScrollText,
+  Sparkles,
+} from "lucide-react";
+
+export type AppView = "chat" | "documents" | "chunks" | "review";
+
+const NAV_ITEMS: { key: AppView; label: string; icon: typeof MessageSquare }[] =
+  [
+    { key: "chat", label: "智能对话", icon: MessageSquare },
+    { key: "documents", label: "文档管理", icon: FileText },
+    { key: "chunks", label: "文档分块列表", icon: Layers },
+    { key: "review", label: "检索评审看板", icon: BarChart3 },
+  ];
+
+interface NavRailProps {
+  activeView: AppView;
+  onViewChange: (view: AppView) => void;
+}
+
+/** Left icon rail: primary navigation with hover tooltips. */
+export function NavRail({ activeView, onViewChange }: NavRailProps) {
+  const { setLogsOpen } = useUiStore();
+
+  return (
+    <nav className="flex h-full w-14 flex-col items-center border-r bg-card py-3">
+      {/* Brand mark */}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className="grid h-9 w-9 cursor-default place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm">
+            <Sparkles className="h-[18px] w-[18px]" />
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="right">Doc Pilot · 知识库问答助手</TooltipContent>
+      </Tooltip>
+
+      <Separator className="my-3 w-6" />
+
+      {/* Primary views */}
+      <div className="flex flex-col gap-1">
+        {NAV_ITEMS.map(({ key, label, icon: Icon }) => (
+          <Tooltip key={key}>
+            <TooltipTrigger asChild>
+              <Button
+                variant={activeView === key ? "secondary" : "ghost"}
+                size="icon"
+                className={cn(
+                  "rounded-xl",
+                  activeView === key &&
+                    "text-primary bg-primary/10 hover:bg-primary/15 hover:text-primary"
+                )}
+                onClick={() => onViewChange(key)}
+              >
+                <Icon />
+                <span className="sr-only">{label}</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">{label}</TooltipContent>
+          </Tooltip>
+        ))}
+      </div>
+
+      {/* Bottom utilities */}
+      <div className="mt-auto flex flex-col gap-1">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-xl"
+              onClick={() => setLogsOpen(true)}
+            >
+              <ScrollText />
+              <span className="sr-only">日志与监控</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">日志与监控</TooltipContent>
+        </Tooltip>
+      </div>
+    </nav>
+  );
+}

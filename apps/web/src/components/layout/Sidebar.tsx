@@ -4,13 +4,22 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useChatStore } from "@/stores/chatStore";
 import { cn } from "@/lib/utils";
-import { MessageSquare, Plus, Trash2, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { MessageSquare, SquarePen, Trash2 } from "lucide-react";
 import type { Conversation } from "@doc-pilot/shared";
 
 interface ConversationListProps {
   knowledgeBaseId: string;
 }
 
+/** Secondary sidebar panel: conversation history of the active knowledge base. */
 export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
   const queryClient = useQueryClient();
   const { currentConversation, setCurrentConversation } = useChatStore();
@@ -29,18 +38,11 @@ export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
       queryClient.invalidateQueries({
         queryKey: ["conversations", knowledgeBaseId],
       });
-      const newConv = res.data as Conversation;
-      setCurrentConversation(newConv);
+      setCurrentConversation(res.data as Conversation);
     }
   };
 
-  const handleSelect = (conv: Conversation) => {
-    // Message loading is handled by ChatWindow when currentConversation changes
-    setCurrentConversation(conv);
-  };
-
-  const handleDelete = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDelete = async (id: string) => {
     await apiClient.deleteConversation(id);
     queryClient.invalidateQueries({
       queryKey: ["conversations", knowledgeBaseId],
@@ -51,50 +53,72 @@ export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
   };
 
   return (
-    <div className="space-y-2">
-      <button
-        onClick={handleCreate}
-        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-accent transition-colors"
-      >
-        <Plus className="w-4 h-4" />
-        新建对话
-      </button>
+    <div className="flex h-full min-w-0 flex-col">
+      <div className="p-3 pb-2">
+        <Button variant="outline" className="w-full gap-2" onClick={handleCreate}>
+          <SquarePen />
+          新建对话
+        </Button>
+      </div>
 
-      {isLoading ? (
-        <div className="flex justify-center py-4">
-          <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-        </div>
-      ) : conversations && conversations.length > 0 ? (
-        <div className="space-y-1">
-          {conversations.map((conv) => (
-            <div
-              key={conv.id}
-              onClick={() => handleSelect(conv)}
-              className={cn(
-                "flex items-center justify-between px-3 py-2 rounded-lg cursor-pointer transition-colors group",
-                currentConversation?.id === conv.id
-                  ? "bg-accent text-accent-foreground"
-                  : "hover:bg-accent/50"
-              )}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <MessageSquare className="w-4 h-4 flex-shrink-0" />
-                <span className="text-sm truncate">{conv.title}</span>
-              </div>
-              <button
-                onClick={(e) => handleDelete(conv.id, e)}
-                className="p-1 rounded opacity-0 group-hover:opacity-100 hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all"
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="text-xs text-muted-foreground text-center py-4">
-          暂无对话
-        </p>
-      )}
+      <ScrollArea className="flex-1 px-3 pb-3">
+        {isLoading ? (
+          <div className="space-y-2 pt-1">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-2/3" />
+          </div>
+        ) : conversations && conversations.length > 0 ? (
+          <div className="space-y-0.5">
+            {conversations.map((conv) => {
+              const active = currentConversation?.id === conv.id;
+              return (
+                <div key={conv.id} className="group relative">
+                  <Button
+                    variant="ghost"
+                    className={cn(
+                      "h-9 w-full justify-start gap-2 px-2.5 pr-9 font-normal",
+                      active
+                        ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+                        : "text-foreground/80 hover:text-foreground"
+                    )}
+                    onClick={() => setCurrentConversation(conv)}
+                  >
+                    <MessageSquare
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        active ? "text-primary" : "text-muted-foreground"
+                      )}
+                    />
+                    <span className="min-w-0 flex-1 truncate text-left">
+                      {conv.title}
+                    </span>
+                  </Button>
+                  <div className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => handleDelete(conv.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>删除对话</TooltipContent>
+                    </Tooltip>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="px-2 py-6 text-center text-xs text-muted-foreground">
+            暂无对话，点击「新建对话」开始
+          </p>
+        )}
+      </ScrollArea>
     </div>
   );
 }

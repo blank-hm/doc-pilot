@@ -2,18 +2,18 @@
 
 import { useToastStore, type ToastType } from "@/stores/toastStore";
 import { cn } from "@/lib/utils";
-import { X, AlertTriangle, CheckCircle2, Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { X, AlertCircle, CheckCircle2, Info } from "lucide-react";
 
-const ICONS: Record<ToastType, typeof AlertTriangle> = {
-  error: AlertTriangle,
+const ICONS: Record<ToastType, typeof AlertCircle> = {
+  error: AlertCircle,
   success: CheckCircle2,
   info: Info,
-};
-
-const STYLES: Record<ToastType, string> = {
-  error: "border-destructive/40 bg-destructive/10",
-  success: "border-emerald-500/40 bg-emerald-500/10",
-  info: "border-sky-500/40 bg-sky-500/10",
 };
 
 const ICON_STYLES: Record<ToastType, string> = {
@@ -28,34 +28,43 @@ export function Toaster() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 w-96 max-w-[90vw] pointer-events-none">
+    <div className="fixed right-4 top-4 z-[100] flex w-96 max-w-[90vw] flex-col gap-2 pointer-events-none">
       {toasts.map((t) => {
         const Icon = ICONS[t.type];
         return (
           <div
             key={t.id}
-            className={cn(
-              "pointer-events-auto flex items-start gap-3 rounded-lg border bg-card shadow-lg p-3 animate-slide-in-from-right",
-              STYLES[t.type]
-            )}
             role="alert"
+            className={cn(
+              "pointer-events-auto flex items-start gap-3 rounded-xl border bg-card p-4 shadow-lg",
+              "animate-in fade-in-0 slide-in-from-right-4 zoom-in-95",
+              t.type === "error" && "border-destructive/30"
+            )}
           >
-            <Icon className={cn("w-5 h-5 flex-shrink-0 mt-0.5", ICON_STYLES[t.type])} />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold">{t.title}</p>
+            <Icon
+              className={cn("mt-0.5 h-4 w-4 shrink-0", ICON_STYLES[t.type])}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold leading-snug">{t.title}</p>
               {t.message && (
-                <p className="text-xs text-muted-foreground mt-1 break-words font-mono">
+                <p className="mt-1 break-words font-mono text-xs leading-relaxed text-muted-foreground">
                   {t.message}
                 </p>
               )}
             </div>
-            <button
-              onClick={() => dismiss(t.id)}
-              className="flex-shrink-0 p-0.5 rounded hover:bg-accent text-muted-foreground hover:text-foreground transition-colors"
-              title="关闭"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="h-6 w-6 shrink-0 text-muted-foreground"
+                  onClick={() => dismiss(t.id)}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>关闭</TooltipContent>
+            </Tooltip>
           </div>
         );
       })}

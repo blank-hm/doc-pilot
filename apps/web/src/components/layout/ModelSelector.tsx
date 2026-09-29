@@ -1,82 +1,87 @@
 "use client";
 
-import { useState } from "react";
 import { useProvider } from "@/hooks/useProvider";
 import { cn } from "@/lib/utils";
-import { Bot, ChevronDown, Check, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { Bot, Check, ChevronDown, Loader2 } from "lucide-react";
 
+/** Header dropdown for hot-switching the active LLM provider. */
 export function ModelSelector() {
-  const { providerConfig, isLoading, switchProvider, isSwitching } = useProvider();
-  const [open, setOpen] = useState(false);
+  const { providerConfig, isLoading, switchProvider, isSwitching } =
+    useProvider();
 
   if (isLoading || !providerConfig) {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground">
-        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-        <span className="text-xs">加载中...</span>
-      </div>
+      <Button variant="ghost" size="sm" disabled className="gap-2">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        加载模型...
+      </Button>
     );
   }
 
   const { activeProvider, availableProviders } = providerConfig;
 
   return (
-    <div className="relative">
-      <button
-        onClick={() => setOpen(!open)}
-        disabled={isSwitching}
-        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm hover:bg-accent transition-colors"
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <Bot className="w-3.5 h-3.5 flex-shrink-0 text-primary" />
-          <span className="text-xs font-medium truncate">
-            {activeProvider.displayName}
-          </span>
-        </div>
-        {isSwitching ? (
-          <Loader2 className="w-3 h-3 animate-spin flex-shrink-0" />
-        ) : (
-          <ChevronDown
-            className={cn(
-              "w-3 h-3 flex-shrink-0 text-muted-foreground transition-transform",
-              open && "rotate-180"
-            )}
-          />
-        )}
-      </button>
-
-      {open && (
-        <div className="absolute bottom-full left-0 right-0 mb-1 bg-popover border rounded-lg shadow-md overflow-hidden z-50">
-          <div className="px-3 py-1.5 border-b">
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              切换模型
-            </span>
-          </div>
-          {availableProviders.map((provider) => (
-            <button
-              key={provider.name}
-              onClick={() => {
-                if (provider.name !== activeProvider.name) {
-                  switchProvider(provider.name);
-                }
-                setOpen(false);
-              }}
-              className={cn(
-                "w-full flex items-center justify-between px-3 py-2 text-xs hover:bg-accent transition-colors",
-                provider.name === activeProvider.name && "bg-accent/50"
-              )}
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isSwitching}
+              className="gap-2 font-normal text-muted-foreground hover:text-foreground"
             >
-              <div className="flex items-center gap-2">
-                <Bot className="w-3.5 h-3.5 text-muted-foreground" />
-                <span>{provider.displayName}</span>
-              </div>
-              {provider.name === activeProvider.name && (
-                <Check className="w-3 h-3 text-primary" />
+              {isSwitching ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Bot className="h-4 w-4 text-primary" />
               )}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+              <span className="max-w-[140px] truncate">
+                {activeProvider.displayName}
+              </span>
+              <ChevronDown className="h-3.5 w-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">切换模型提供商</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel>切换模型</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {availableProviders.map((provider) => (
+          <DropdownMenuItem
+            key={provider.name}
+            onSelect={() => {
+              if (provider.name !== activeProvider.name) {
+                switchProvider(provider.name);
+              }
+            }}
+            className={cn(
+              provider.name === activeProvider.name && "bg-accent/60"
+            )}
+          >
+            <Bot />
+            <span className="flex-1 truncate">{provider.displayName}</span>
+            {provider.name === activeProvider.name && (
+              <Check className="text-primary" />
+            )}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

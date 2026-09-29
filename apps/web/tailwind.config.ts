@@ -1,7 +1,10 @@
 import type { Config } from "tailwindcss";
 import typography from "@tailwindcss/typography";
+import animate from "tailwindcss-animate";
 
 const config: Config = {
+  // Dark styles only apply with an explicit `.dark` class, never from OS media query
+  darkMode: "class",
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
@@ -35,6 +38,10 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        popover: {
+          DEFAULT: "hsl(var(--popover))",
+          foreground: "hsl(var(--popover-foreground))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
@@ -57,7 +64,7 @@ const config: Config = {
       },
     },
   },
-  plugins: [typography],
+  plugins: [typography, animate],
 };
 
 export default config;
