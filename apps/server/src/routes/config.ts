@@ -32,9 +32,9 @@ config.get("/provider", (c) => {
 config.put("/provider", async (c) => {
   const { provider } = await c.req.json<{ provider: string }>();
 
-  if (!provider || !["deepseek", "gemini"].includes(provider)) {
+  if (!provider || !["deepseek", "gemini", "siliconflow"].includes(provider)) {
     return c.json(
-      { success: false, error: "Invalid provider. Must be 'deepseek' or 'gemini'" },
+      { success: false, error: "Invalid provider. Must be 'deepseek', 'gemini' or 'siliconflow'" },
       400
     );
   }

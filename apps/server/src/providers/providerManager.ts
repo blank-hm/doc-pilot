@@ -1,11 +1,12 @@
 import type { LLMProvider } from "./types.js";
 import { DeepSeekProvider } from "./deepseek.js";
 import { GeminiProvider } from "./gemini.js";
+import { SiliconFlowProvider } from "./siliconflow.js";
 import { createChildLogger } from "../lib/logger.js";
 
 const log = createChildLogger("provider");
 
-export type ProviderName = "deepseek" | "gemini";
+export type ProviderName = "deepseek" | "gemini" | "siliconflow";
 
 /**
  * Provider manager - manages the active LLM provider at runtime.
@@ -19,10 +20,11 @@ class ProviderManager {
     this.providers = new Map<ProviderName, () => LLMProvider>([
       ["deepseek", () => new DeepSeekProvider() as LLMProvider],
       ["gemini", () => new GeminiProvider() as LLMProvider],
+      ["siliconflow", () => new SiliconFlowProvider() as LLMProvider],
     ]);
 
-    // Default to DeepSeek, or use env-configured provider
-    const defaultProvider = (process.env.DEFAULT_PROVIDER as ProviderName) || "deepseek";
+    // Default to SiliconFlow, or use env-configured provider
+    const defaultProvider = (process.env.DEFAULT_PROVIDER as ProviderName) || "siliconflow";
     this.activeProvider = this.createProvider(defaultProvider);
     log.info({ provider: defaultProvider }, "provider manager initialized");
   }

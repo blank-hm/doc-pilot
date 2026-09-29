@@ -88,7 +88,7 @@ export interface ApiResponse<T> {
 }
 
 // --- Provider Config ---
-export type ProviderName = "deepseek" | "gemini";
+export type ProviderName = "deepseek" | "gemini" | "siliconflow";
 
 export interface ProviderInfo {
   name: string;

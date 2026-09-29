@@ -40,29 +40,31 @@ export function MessageBubble({ message }: MessageBubbleProps) {
 
       <div
         className={cn(
-          "max-w-[80%] rounded-lg px-4 py-2.5",
+          "rounded-lg px-4 py-2.5",
           isUser
-            ? "bg-primary text-primary-foreground"
-            : "bg-secondary text-secondary-foreground"
+            ? "max-w-[80%] bg-primary text-primary-foreground"
+            : "max-w-[50%] min-w-0 overflow-hidden bg-secondary text-secondary-foreground"
         )}
       >
         {isUser ? (
-          <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+          <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
         ) : (
-          <div className="text-sm prose prose-sm dark:prose-invert max-w-none">
+          <div className="text-sm prose prose-sm dark:prose-invert max-w-none break-words">
             <ReactMarkdown>{message.content}</ReactMarkdown>
           </div>
         )}
 
         {/* Sources */}
         {message.sources && message.sources.length > 0 && (
-          <details className="mt-2 text-xs opacity-70">
+          <details className="mt-2 text-xs opacity-70 min-w-0">
             <summary className="cursor-pointer">引用来源 ({message.sources.length})</summary>
-            <div className="mt-1 space-y-1">
+            <div className="mt-1 space-y-1 min-w-0">
               {message.sources.map((source, i) => (
-                <div key={i} className="border-l-2 border-current pl-2">
-                  <p className="font-medium">{source.documentName}</p>
-                  <p className="truncate opacity-70">{source.content}</p>
+                <div key={i} className="border-l-2 border-current pl-2 min-w-0">
+                  <p className="font-medium break-words">{source.documentName}</p>
+                  <div className="break-words [&_p]:my-0.5 [&_pre]:overflow-x-auto">
+                    <ReactMarkdown>{source.content}</ReactMarkdown>
+                  </div>
                 </div>
               ))}
             </div>
