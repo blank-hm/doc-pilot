@@ -4,7 +4,7 @@ import type { LLMProvider } from "./types.js";
 import { withRetry } from "../lib/retry.js";
 
 /**
- * Google Gemini provider implementation (via OpenAI-compatible API)
+ * Google Gemini provider 实现（通过 OpenAI 兼容 API）
  */
 export class GeminiProvider implements LLMProvider {
   readonly name = "gemini";
@@ -22,12 +22,12 @@ export class GeminiProvider implements LLMProvider {
       baseURL:
         process.env.GEMINI_BASE_URL ||
         "https://generativelanguage.googleapis.com/v1beta/openai",
-      // Retries are handled explicitly by withRetry() for consistent logging/control
+      // 重试由 withRetry() 显式处理，以保证日志/控制的一致性
       maxRetries: 0,
       ...(proxyUrl ? { httpAgent: new HttpsProxyAgent(proxyUrl) } : {}),
     });
 
-    // Model names configurable via env to avoid code changes when Google retires models
+    // 模型名可通过环境变量配置，避免 Google 下线模型时需要改代码
     this.chatModel = process.env.GEMINI_CHAT_MODEL || "gemini-flash-latest";
     this.embeddingModel =
       process.env.GEMINI_EMBEDDING_MODEL || "gemini-embedding-001";

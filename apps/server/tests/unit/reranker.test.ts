@@ -12,11 +12,11 @@ describe("rrfFuse", () => {
       ["a", "b"],
       ["b", "c"],
     ]);
-    // a: rank0 in list1 only
+    // a：仅在 list1 中排名第 0
     expect(fused.get("a")).toBeCloseTo(1 / (RRF_K + 1), 10);
-    // c: rank1 in list2 only
+    // c：仅在 list2 中排名第 1
     expect(fused.get("c")).toBeCloseTo(1 / (RRF_K + 2), 10);
-    // b: rank1 in list1 + rank0 in list2 -> highest
+    // b：在 list1 中排名第 1 + 在 list2 中排名第 0 -> 最高
     expect(fused.get("b")).toBeCloseTo(1 / (RRF_K + 2) + 1 / (RRF_K + 1), 10);
     expect(fused.get("b")!).toBeGreaterThan(fused.get("a")!);
     expect(fused.get("b")!).toBeGreaterThan(fused.get("c")!);
@@ -46,8 +46,8 @@ describe("computeCoverage", () => {
 
 describe("rerankScore", () => {
   it("boosts rrf by coverage", () => {
-    expect(rerankScore(1, 0)).toBe(1); // no coverage -> unchanged
-    expect(rerankScore(1, 1, 0.5)).toBe(1.5); // full coverage -> +50%
+    expect(rerankScore(1, 0)).toBe(1); // 无覆盖率 -> 保持不变
+    expect(rerankScore(1, 1, 0.5)).toBe(1.5); // 完全覆盖 -> +50%
     expect(rerankScore(2, 0.5, 0.5)).toBe(2.5);
   });
 

@@ -24,13 +24,12 @@ const CONDENSE_SYSTEM_PROMPT = `你是检索查询改写助手。请根据对话
 type HistoryMessage = { role: string; content: string };
 
 /**
- * Rewrite a follow-up question into a standalone retrieval query using the
- * recent conversation history (multi-turn coreference resolution).
+ * 利用近期对话历史，把追问改写成一个可独立用于检索的完整问题
+ * （多轮指代消解）。
  *
- * Pure vector/keyword retrieval on a raw follow-up like "那第二点呢?" fails
- * because it lacks context. We condense it first. Skipped for the first turn
- * (no history) to avoid an extra LLM call; any failure falls back to the
- * original query so retrieval is never blocked.
+ * 对「那第二点呢?」这类原始追问直接做纯向量/关键词检索会失败，因为它缺乏
+ * 上下文，因此我们先对其进行改写。首轮（无历史）会跳过，以避免额外的一次
+ * LLM 调用；任何失败都回退到原始问题，因此检索绝不会被阻塞。
  */
 async function condenseQuery(
   userMessage: string,
@@ -84,9 +83,9 @@ async function condenseQuery(
 }
 
 /**
- * Stream a chat response using RAG.
- * Pipeline: load history → condense follow-up query → hybrid retrieval →
- * build prompt → stream from the active provider, recording observability.
+ * 使用 RAG 以流式返回对话响应。
+ * 流程：加载历史 → 改写追问 → 混合检索 →
+ * 构建 prompt → 从当前 provider 流式输出，同时记录可观测性数据。
  */
 export async function* streamChat(
   conversationId: string,
@@ -95,7 +94,7 @@ export async function* streamChat(
   const chatLog = log.child({ conversationId });
   chatLog.info("starting chat stream");
 
-  // 1. Get conversation and knowledge base
+  // 1. 获取对话及知识库
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },
     include: { knowledgeBase: true },
@@ -105,15 +104,15 @@ export async function* streamChat(
     throw new Error("Conversation not found");
   }
 
-  // 2. Load history first (also reused for query condensation below).
-  //    Error/failure entries are excluded from LLM context.
+  // 2. 先加载历史（下面也会复用于问题改写）。
+  //    错误/失败条目不会纳入 LLM 上下文。
   const history = await prisma.message.findMany({
     where: { conversationId, role: { in: ["user", "assistant"] } },
     orderBy: { createdAt: "asc" },
     take: MAX_HISTORY * 2,
   });
 
-  // 3. Condense a follow-up question into a standalone retrieval query
+  // 3. 将追问改写成一个可独立用于检索的完整问题
   const retrievalQuery = await condenseQuery(userMessage, history, conversationId);
   if (retrievalQuery !== userMessage) {
     chatLog.info(
@@ -122,16 +121,16 @@ export async function* streamChat(
     );
   }
 
-  // 4. Hybrid retrieval using the condensed query
+  // 4. 使用改写后的问题进行混合检索
   const sources = await retrieveContext(retrievalQuery, conversation.knowledgeBaseId);
   chatLog.info({ sourceCount: sources.length }, "context retrieved");
 
-  // 5. Build context string
+  // 5. 构建上下文字符串
   const contextStr = sources
     .map((s, i) => `[${i + 1}] 来源: ${s.documentName}\n${s.content}`)
     .join("\n\n");
 
-  // 6. Build messages (the LLM sees the ORIGINAL user message, not the rewrite)
+  // 6. 构建消息（LLM 看到的是原始用户消息，而非改写后的问题）
   const messages: OpenAI.ChatCompletionMessageParam[] = [
     {
       role: "system",
@@ -147,7 +146,7 @@ export async function* streamChat(
     },
   ];
 
-  // 7. Stream response from active provider
+  // 7. 从当前 provider 流式输出响应
   const provider = providerManager.getProvider();
   chatLog.info({ provider: provider.name }, "streaming response");
   const start = Date.now();
@@ -168,7 +167,7 @@ export async function* streamChat(
   }
   const latencyMs = Date.now() - start;
 
-  // 8. Observability: record the chat call (token usage + latency + cost)
+  // 8. 可观测性：记录本次对话调用（token 用量 + 延迟 + 成本）
   const promptText = messages
     .map((m) => (typeof m.content === "string" ? m.content : ""))
     .join("\n");
@@ -193,21 +192,19 @@ export async function* streamChat(
 }
 
 /**
- * Truncate by Unicode code points instead of UTF-16 code units, so surrogate
- * pairs (e.g. emoji) are never split into lone surrogates at the boundary.
+ * 按 Unicode 码点而非 UTF-16 码元截断，从而保证代理对（如 emoji）
+ * 不会在边界处被拆分成孤立的代理项。
  */
 function truncateChars(text: string, max: number): string {
   return [...text].slice(0, max).join("");
 }
 
 /**
- * Generate a title for a conversation.
+ * 为对话生成标题。
  *
- * Uses the first user turn (and the assistant reply when available) to ask the
- * model for a short title. It never falls back to the "New Chat" placeholder
- * once the user has said something: if there are no messages yet, or the model
- * call fails/returns empty, a title is derived from the first message content
- * so every conversation gets a meaningful title.
+ * 使用首轮用户消息（若有则加上助手回复）请求模型生成一个简短标题。
+ * 一旦用户已经发言，就绝不回退到「新对话」占位文案：若尚无消息，或模型
+ * 调用失败/返回空，则从首条消息内容派生标题，确保每个对话都有有意义的标题。
  */
 export async function generateConversationTitle(
   conversationId: string
@@ -221,11 +218,10 @@ export async function generateConversationTitle(
     take: 2,
   });
 
-  // Fallback derived from the first available content, so we never surface the
-  // "New Chat" placeholder once the user has actually said something.
+  // 兜底标题取自首条可用内容，确保用户已发言后不会再显示「新对话」占位文案。
   const fallback = messages.length
-    ? truncateChars(stripMarkdown(messages[0].content), 20) || "New Chat"
-    : "New Chat";
+    ? truncateChars(stripMarkdown(messages[0].content), 20) || "新对话"
+    : "新对话";
 
   if (messages.length === 0) return fallback;
 
@@ -251,8 +247,8 @@ export async function generateConversationTitle(
       messages: promptMessages,
       maxTokens: 50,
     });
-    // Strip markdown formatting plus any wrapping quotes/brackets the model
-    // sometimes adds, then clamp length so titles land in the DB as plain text.
+    // 剥离 markdown 格式以及模型有时会添加的包裹引号/括号，
+    // 再限制长度，使标题以纯文本形式落库。
     const title = truncateChars(
       stripMarkdown(raw)
         .replace(/^["'「『【\[]+|["'」』】\]]+$/g, "")
@@ -271,8 +267,8 @@ export async function generateConversationTitle(
       status: "success",
     });
 
-    // A title with no letters/digits (e.g. leftover markdown punctuation such
-    // as "*") is noise — fall back so we never store a meaningless title.
+    // 不含任何字母/数字的标题（如残留的 markdown 标点 "*"）属于噪声 ——
+    // 回退处理，确保绝不存储无意义的标题。
     const finalTitle = /[\p{L}\p{N}]/u.test(title) ? title : fallback;
     titleLog.info({ title: finalTitle }, "conversation title generated");
     return finalTitle;

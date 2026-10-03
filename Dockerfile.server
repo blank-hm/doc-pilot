@@ -1,26 +1,26 @@
-# ---- Build stage ----
+# ---- 构建阶段 ----
 FROM node:20-alpine AS builder
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
 
 WORKDIR /app
 
-# Copy workspace manifests first for better layer caching
+# 先复制 workspace 清单文件，以获得更好的层缓存
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/server/package.json apps/server/
 
 RUN pnpm install --frozen-lockfile
 
-# Copy source
+# 复制源码
 COPY packages/shared packages/shared
 COPY apps/server apps/server
 
-# Generate Prisma client and build
+# 生成 Prisma 客户端并构建
 WORKDIR /app/apps/server
 RUN pnpm run db:generate
 RUN pnpm run build
 
-# ---- Production stage ----
+# ---- 生产阶段 ----
 FROM node:20-alpine AS runner
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
 
@@ -28,15 +28,15 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
-# Copy workspace manifests
+# 复制 workspace 清单文件
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/server/package.json apps/server/
 
-# Install production deps only
+# 仅安装生产依赖
 RUN pnpm install --frozen-lockfile --prod --filter @doc-pilot/server --filter @doc-pilot/shared
 
-# Copy built artifacts
+# 复制构建产物
 COPY --from=builder /app/apps/server/dist ./apps/server/dist
 COPY --from=builder /app/apps/server/src/generated ./apps/server/src/generated
 COPY --from=builder /app/apps/server/prisma ./apps/server/prisma

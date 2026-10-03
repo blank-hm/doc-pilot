@@ -21,7 +21,7 @@ interface ConversationListProps {
   knowledgeBaseId: string;
 }
 
-/** Secondary sidebar panel: conversation history of the active knowledge base. */
+/** 次级侧边栏面板：当前知识库的对话历史。 */
 export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
   const queryClient = useQueryClient();
   const { currentConversation, setCurrentConversation } = useChatStore();

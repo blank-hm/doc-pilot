@@ -18,14 +18,14 @@ export interface RetrievalResult {
   documentId: string;
   documentName: string;
   content: string;
-  /** Final rerank score used for ordering. */
+  /** 用于排序的最终重排分数。 */
   score: number;
-  // --- Hybrid retrieval diagnostics ---
-  /** Cosine similarity (1 - distance) if the chunk was recalled by vector search. */
+  // --- 混合检索诊断信息 ---
+  /** 若该 chunk 由向量检索召回，则为余弦相似度（1 - 距离）。 */
   vectorScore?: number;
-  /** Number of query terms matched if recalled by keyword search. */
+  /** 若由关键词检索召回，则为匹配到的查询词数量。 */
   keywordMatches?: number;
-  /** Fraction of query terms present in the chunk content. */
+  /** 查询词在 chunk 内容中出现的比例。 */
   coverage?: number;
 }
 
@@ -37,17 +37,16 @@ interface Candidate {
   keywordMatches: number;
 }
 
-/** Recall more than topK from each signal so fusion/rerank has room to work. */
+/** 每路信号召回的数量多于 topK，为融合/重排留出操作空间。 */
 const CANDIDATE_MULTIPLIER = 4;
 const MIN_CANDIDATES = 20;
 
 /**
- * Hybrid retrieval: vector (semantic) + keyword (lexical) recall, fused with
- * Reciprocal Rank Fusion and reranked by lexical coverage.
+ * 混合检索：向量（语义）+ 关键词（词法）召回，通过倒数排名融合
+ * （Reciprocal Rank Fusion）合并，并按词法覆盖率重排。
  *
- * Why hybrid: pure vector search misses exact terms / proper nouns, while pure
- * keyword search misses paraphrases. Fusing both by rank avoids having to
- * calibrate two incomparable score scales.
+ * 为何采用混合：纯向量检索会漏掉精确词/专有名词，而纯关键词检索会漏掉
+ * 同义改写。按排名融合两者，避免了校准两个不可比分数尺度的麻烦。
  */
 export async function retrieveContext(
   query: string,
@@ -63,7 +62,7 @@ export async function retrieveContext(
   const queryEmbedding = await generateEmbedding(query);
   const terms = tokenizeQuery(query);
 
-  // Run both recalls in parallel
+  // 并行执行两路召回
   const [vectorHits, keywordHits] = await Promise.all([
     searchSimilar(queryEmbedding, knowledgeBaseId, candidateK),
     terms.length > 0
@@ -71,7 +70,7 @@ export async function retrieveContext(
       : (Promise.resolve([]) as Promise<KeywordSearchResult[]>),
   ]);
 
-  // Merge candidates by chunk id, keeping both signals
+  // 按 chunk id 合并候选，保留两路信号
   const candidates = new Map<string, Candidate>();
   for (const v of vectorHits as VectorSearchResult[]) {
     candidates.set(v.id, {
@@ -102,7 +101,7 @@ export async function retrieveContext(
     return [];
   }
 
-  // Fuse the two ranked lists (rank-based), then rerank by coverage
+  // 融合两个排名列表（基于排名），再按覆盖率重排
   const fused = rrfFuse([
     (vectorHits as VectorSearchResult[]).map((v) => v.id),
     keywordHits.map((k) => k.id),
@@ -116,7 +115,7 @@ export async function retrieveContext(
   scored.sort((a, b) => b.finalScore - a.finalScore);
   const top = scored.slice(0, topK);
 
-  // Enrich with document names
+  // 补充文档名称
   const documentIds = [...new Set(top.map((t) => t.cand.documentId))];
   const documents = await prisma.document.findMany({
     where: { id: { in: documentIds } },

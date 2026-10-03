@@ -8,11 +8,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Conversation } from "@doc-pilot/shared";
 
 /**
- * Global keyboard shortcuts for the app.
+ * 应用的全局键盘快捷键。
  *
- * - Cmd/Ctrl + N: New conversation
- * - Cmd/Ctrl + Shift + L: Toggle logs drawer
- * - Cmd/Ctrl + K: Focus conversation search
+ * - Cmd/Ctrl + N：新建对话
+ * - Cmd/Ctrl + Shift + L：切换日志抽屉
+ * - Cmd/Ctrl + K：聚焦对话搜索
  */
 export function useHotkeys() {
   const { currentKnowledgeBase, setCurrentConversation } = useChatStore();
@@ -23,7 +23,7 @@ export function useHotkeys() {
     const handler = async (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
 
-      // Cmd+N: New conversation
+      // Cmd+N：新建对话
       if (mod && e.key === "n" && !e.shiftKey) {
         e.preventDefault();
         if (!currentKnowledgeBase) return;
@@ -36,17 +36,17 @@ export function useHotkeys() {
             setCurrentConversation(res.data as Conversation);
           }
         } catch {
-          // ignore
+          // 忽略
         }
       }
 
-      // Cmd+Shift+L: Toggle logs drawer
+      // Cmd+Shift+L：切换日志抽屉
       if (mod && e.shiftKey && e.key === "l") {
         e.preventDefault();
         setLogsOpen(!logsOpen);
       }
 
-      // Cmd+K: Focus search input in sidebar
+      // Cmd+K：聚焦侧边栏搜索输入框
       if (mod && e.key === "k" && !e.shiftKey) {
         e.preventDefault();
         const searchInput = document.querySelector<HTMLInputElement>(

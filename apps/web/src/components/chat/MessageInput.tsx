@@ -15,7 +15,7 @@ interface MessageInputProps {
   disabled?: boolean;
 }
 
-/** Floating composer card at the bottom of the chat view. */
+/** 对话视图底部的浮动输入卡片。 */
 export function MessageInput({ onSend, disabled }: MessageInputProps) {
   const [input, setInput] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);

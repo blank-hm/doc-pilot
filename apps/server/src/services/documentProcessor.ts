@@ -8,11 +8,11 @@ import { createChildLogger } from "../lib/logger.js";
 const log = createChildLogger("documentProcessor");
 
 /**
- * Process an uploaded document:
- * 1. Parse content from file buffer
- * 2. Split into chunks
- * 3. Generate embeddings for each chunk
- * 4. Store chunks with embeddings in database
+ * 处理已上传的文档：
+ * 1. 从文件 buffer 解析内容
+ * 2. 切分为多个 chunk
+ * 3. 为每个 chunk 生成 embedding
+ * 4. 将带 embedding 的 chunk 存入数据库
  */
 export async function processDocument(
   documentId: string,

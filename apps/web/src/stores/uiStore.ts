@@ -1,10 +1,10 @@
 import { create } from "zustand";
 
 interface UiState {
-  /** Logs & observability drawer visibility (triggered from the nav rail). */
+  /** 日志与可观测性抽屉的可见性（由导航栏触发）。 */
   logsOpen: boolean;
   setLogsOpen: (open: boolean) => void;
-  /** Create-knowledge-base dialog visibility (opened from switcher or welcome CTA). */
+  /** 创建知识库对话框的可见性（由切换器或欢迎页 CTA 打开）。 */
   kbCreateOpen: boolean;
   setKbCreateOpen: (open: boolean) => void;
 }

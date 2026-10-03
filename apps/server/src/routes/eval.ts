@@ -16,14 +16,14 @@ const log = createChildLogger("eval");
 
 const evalRoutes = new Hono();
 
-/** Individual chunk result with full retrieval diagnostics */
+/** 单个 chunk 结果，含完整的检索诊断信息 */
 interface EvalChunkResult {
   chunkId: string;
   documentId: string;
   documentName: string;
   content: string;
   chunkIndex: number;
-  // Scores
+  // 分数
   vectorScore: number;
   vectorRank: number | null;
   keywordMatches: number;
@@ -34,7 +34,7 @@ interface EvalChunkResult {
   finalRank: number;
 }
 
-/** Strategy comparison result */
+/** 策略对比结果 */
 interface StrategyResult {
   strategy: "vector" | "keyword" | "hybrid";
   chunks: EvalChunkResult[];
@@ -44,14 +44,14 @@ interface StrategyResult {
 /**
  * GET /api/eval/retrieval
  *
- * Query params:
- *   - query (required): the search query to evaluate
- *   - knowledgeBaseId (required): target knowledge base
- *   - topK (optional, default 5): number of results to return
- *   - strategy (optional, default "hybrid"): "vector" | "keyword" | "hybrid" | "compare"
- *     "compare" returns results from all three strategies side by side.
+ * 查询参数：
+ *   - query（必填）：待评估的检索查询
+ *   - knowledgeBaseId（必填）：目标知识库
+ *   - topK（可选，默认 5）：返回的结果数量
+ *   - strategy（可选，默认 "hybrid"）："vector" | "keyword" | "hybrid" | "compare"
+ *     "compare" 会并列返回三种策略的结果。
  *
- * Returns full retrieval diagnostics including per-chunk scores at each stage.
+ * 返回完整的检索诊断信息，包括每个阶段各 chunk 的分数。
  */
 evalRoutes.get("/retrieval", async (c) => {
   const query = c.req.query("query");
@@ -71,13 +71,13 @@ evalRoutes.get("/retrieval", async (c) => {
   try {
     const startTime = Date.now();
 
-    // Tokenize and embed in parallel
+    // 分词与向量化并行执行
     const terms = tokenizeQuery(query);
     const queryEmbedding = await generateEmbedding(query);
 
     const candidateK = Math.max(topK * 4, 20);
 
-    // Run both recalls in parallel
+    // 并行执行两路召回
     const [vectorHits, keywordHits] = await Promise.all([
       searchSimilar(queryEmbedding, knowledgeBaseId, candidateK),
       terms.length > 0
@@ -85,14 +85,14 @@ evalRoutes.get("/retrieval", async (c) => {
         : (Promise.resolve([]) as Promise<KeywordSearchResult[]>),
     ]);
 
-    // Build rank maps for each strategy
+    // 为每种策略构建排名映射
     const vectorRankMap = new Map<string, number>();
     (vectorHits as VectorSearchResult[]).forEach((v, i) => vectorRankMap.set(v.id, i));
 
     const keywordRankMap = new Map<string, number>();
     keywordHits.forEach((k, i) => keywordRankMap.set(k.id, i));
 
-    // Merge all candidates
+    // 合并所有候选
     const candidates = new Map<
       string,
       {
@@ -131,13 +131,13 @@ evalRoutes.get("/retrieval", async (c) => {
       }
     }
 
-    // RRF fusion
+    // RRF 融合
     const fused = rrfFuse([
       (vectorHits as VectorSearchResult[]).map((v) => v.id),
       keywordHits.map((k) => k.id),
     ]);
 
-    // Compute coverage and final scores for all candidates
+    // 为所有候选计算覆盖率与最终分数
     const allScored = Array.from(candidates.values()).map((cand) => {
       const rrf = fused.get(cand.id) ?? 0;
       const coverage = computeCoverage(cand.content, terms);
@@ -146,7 +146,7 @@ evalRoutes.get("/retrieval", async (c) => {
     });
     allScored.sort((a, b) => b.finalScore - a.finalScore);
 
-    // Enrich with document names
+    // 补充文档名称
     const documentIds = [...new Set(allScored.map((s) => s.cand.documentId))];
     const documents = await prisma.document.findMany({
       where: { id: { in: documentIds } },
@@ -154,7 +154,7 @@ evalRoutes.get("/retrieval", async (c) => {
     });
     const docMap = new Map(documents.map((d) => [d.id, d.filename]));
 
-    // Build full eval results
+    // 构建完整的评估结果
     const buildChunkResult = (
       item: (typeof allScored)[number],
       rank: number
@@ -177,7 +177,7 @@ evalRoutes.get("/retrieval", async (c) => {
     const latencyMs = Date.now() - startTime;
 
     if (strategy === "compare") {
-      // Return results from all three strategies
+      // 返回三种策略的结果
       const vectorOnly = (vectorHits as VectorSearchResult[])
         .slice(0, topK)
         .map((v, i) => {
@@ -247,7 +247,7 @@ evalRoutes.get("/retrieval", async (c) => {
       });
     }
 
-    // Single strategy mode
+    // 单策略模式
     let chunks: EvalChunkResult[];
 
     if (strategy === "vector") {
@@ -264,7 +264,7 @@ evalRoutes.get("/retrieval", async (c) => {
         return scored ? buildChunkResult(scored, i) : null;
       }).filter(Boolean) as EvalChunkResult[];
     } else {
-      // hybrid (default)
+      // hybrid（默认）
       chunks = allScored.slice(0, topK).map((item, i) => buildChunkResult(item, i));
     }
 

@@ -1,8 +1,8 @@
 import OpenAI from "openai";
 
 /**
- * LLM Provider interface - abstracts chat and embedding operations
- * across different AI providers (DeepSeek, Gemini, etc.)
+ * LLM Provider 接口 —— 抽象不同 AI provider（DeepSeek、Gemini 等）
+ * 的 chat 与 embedding 操作
  */
 export interface LLMProvider {
   readonly name: string;

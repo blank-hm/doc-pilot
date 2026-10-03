@@ -49,7 +49,7 @@ const STATUS_META: Record<
   },
 };
 
-/** Documents view: upload zone + document inventory of the active knowledge base. */
+/** 文档视图：当前知识库的上传区 + 文档清单。 */
 export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,7 +60,7 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
       const res = await apiClient.getDocuments(knowledgeBaseId);
       return res.data as Document[];
     },
-    // Poll while any document is still processing so the status auto-updates
+    // 只要有文档仍在处理中就轮询，使状态自动更新
     refetchInterval: (query) =>
       query.state.data?.some((doc) => doc.status === "processing")
         ? 2000
@@ -105,7 +105,7 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
 
   return (
     <div className="w-full space-y-6 px-6 py-6">
-      {/* Upload zone */}
+      {/* 上传区 */}
       <div className="space-y-1.5">
         <input
           ref={fileInputRef}
@@ -134,7 +134,7 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
         </Button>
       </div>
 
-      {/* List */}
+      {/* 列表 */}
       {isLoading ? (
         <div className="space-y-2">
           <Skeleton className="h-16 w-full" />

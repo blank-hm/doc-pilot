@@ -5,7 +5,7 @@ const config = new Hono();
 
 /**
  * GET /api/config/provider
- * Get the current active provider and available providers
+ * 获取当前启用的 provider 及可用的 provider 列表
  */
 config.get("/provider", (c) => {
   const activeProvider = providerManager.getProvider();
@@ -27,7 +27,7 @@ config.get("/provider", (c) => {
 
 /**
  * PUT /api/config/provider
- * Switch the active provider
+ * 切换当前启用的 provider
  */
 config.put("/provider", async (c) => {
   const { provider } = await c.req.json<{ provider: string }>();

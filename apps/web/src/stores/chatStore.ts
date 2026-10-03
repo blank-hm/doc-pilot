@@ -3,17 +3,17 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type { KnowledgeBase, Conversation, Message, MessageSource } from "@doc-pilot/shared";
 
 interface ChatState {
-  // Current selections
+  // 当前选中项
   currentKnowledgeBase: KnowledgeBase | null;
   currentConversation: Conversation | null;
 
-  // Messages
+  // 消息
   messages: Message[];
   streamingContent: string;
   isStreaming: boolean;
   streamingSources: MessageSource[];
 
-  // Actions
+  // 操作
   setCurrentKnowledgeBase: (kb: KnowledgeBase | null) => void;
   setCurrentConversation: (conv: Conversation | null) => void;
   setMessages: (messages: Message[]) => void;
@@ -25,7 +25,7 @@ interface ChatState {
   resetChat: () => void;
 }
 
-/** Only the current selections are persisted across reloads; messages are re-fetched. */
+/** 仅当前选中项会跨刷新持久化；消息会重新拉取。 */
 type PersistedChatState = Pick<
   ChatState,
   "currentKnowledgeBase" | "currentConversation"

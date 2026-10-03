@@ -33,7 +33,7 @@ export function ChatWindow() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  // Load history when the active conversation changes (also restores after a hard refresh)
+  // 当当前对话变化时加载历史（硬刷新后也会恢复）
   useEffect(() => {
     if (conversationId) {
       loadMessages(conversationId);
@@ -64,7 +64,7 @@ export function ChatWindow() {
 
   return (
     <div className="flex h-full min-w-0 flex-col">
-      {/* Toolbar */}
+      {/* 工具栏 */}
       {messages.length > 0 && (
         <div className="flex items-center justify-end border-b px-4 py-1.5">
           <ExportButton
@@ -74,7 +74,7 @@ export function ChatWindow() {
         </div>
       )}
 
-      {/* Messages */}
+      {/* 消息列表 */}
       <div className="flex-1 overflow-y-auto">
         <div className="w-full space-y-6 px-6 py-6">
           {messages.length === 0 && !isStreaming && (
@@ -108,7 +108,7 @@ export function ChatWindow() {
             <MessageBubble key={message.id} message={message} />
           ))}
 
-          {/* Streaming response */}
+          {/* 流式响应 */}
           {isStreaming && streamingContent && (
             <StreamingText
               content={streamingContent}
@@ -127,13 +127,13 @@ export function ChatWindow() {
         </div>
       </div>
 
-      {/* Composer */}
+      {/* 输入框 */}
       <MessageInput onSend={sendMessage} disabled={isStreaming} />
     </div>
   );
 }
 
-/** Animated stage indicator shown while waiting for the first token. */
+/** 等待首个 token 时显示的动画阶段指示器。 */
 function StreamingStage() {
   const [stage, setStage] = useState(0);
 

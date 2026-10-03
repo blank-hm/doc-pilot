@@ -39,7 +39,7 @@ import {
 } from "lucide-react";
 import type { KnowledgeBase } from "@doc-pilot/shared";
 
-/** Header dropdown to switch / create / delete knowledge bases. */
+/** 顶栏下拉菜单，用于切换/创建/删除知识库。 */
 export function KnowledgeBaseSwitcher() {
   const queryClient = useQueryClient();
   const { currentKnowledgeBase, setCurrentKnowledgeBase } = useChatStore();
@@ -153,7 +153,7 @@ export function KnowledgeBaseSwitcher() {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {/* Create knowledge base dialog */}
+      {/* 创建知识库对话框 */}
       <Dialog open={kbCreateOpen} onOpenChange={setKbCreateOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>

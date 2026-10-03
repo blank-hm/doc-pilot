@@ -1,12 +1,11 @@
 /**
- * One-off re-indexing script.
+ * 一次性重建索引脚本。
  *
- * Re-embeds every existing document chunk with the current embedding backend
- * (see services/embeddingService.ts) and writes the vectors back. Use this
- * after changing the embedding model or the vector column dimension so that
- * stored document vectors stay consistent with query embeddings.
+ * 使用当前 embedding 后端（见 services/embeddingService.ts）为每个已存的文档
+ * chunk 重新生成 embedding 并写回向量。在更换 embedding 模型或向量列维度之后
+ * 使用，以使已存的文档向量与查询 embedding 保持一致。
  *
- * Run:
+ * 运行：
  *   pnpm --filter @doc-pilot/server exec dotenv -e ../../.env -- tsx src/scripts/reindex.ts
  */
 import { prisma } from "../db/client.js";

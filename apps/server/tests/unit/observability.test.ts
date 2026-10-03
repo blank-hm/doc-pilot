@@ -13,8 +13,8 @@ describe("estimateTokens", () => {
   });
 
   it("estimates ~1 token per 4 Latin chars", () => {
-    expect(estimateTokens("abcd")).toBe(1); // 4 chars -> 1
-    expect(estimateTokens("hello world")).toBe(3); // 11 chars -> ceil(2.75)
+    expect(estimateTokens("abcd")).toBe(1); // 4 个字符 -> 1
+    expect(estimateTokens("hello world")).toBe(3); // 11 个字符 -> ceil(2.75)
   });
 
   it("counts CJK as ~1 token per char", () => {
@@ -22,16 +22,16 @@ describe("estimateTokens", () => {
   });
 
   it("mixes CJK and Latin", () => {
-    // 2 CJK + 2 Latin -> ceil(2 + 2/4) = ceil(2.5) = 3
+    // 2 个中日韩字符 + 2 个拉丁字符 -> ceil(2 + 2/4) = ceil(2.5) = 3
     expect(estimateTokens("知识ab")).toBe(3);
   });
 });
 
 describe("estimateCost", () => {
   it("uses the per-model price table (USD per 1M tokens)", () => {
-    // deepseek-chat input price 0.27 / 1M
+    // deepseek-chat 输入价格 0.27 / 1M
     expect(estimateCost("deepseek-chat", 1_000_000, 0)).toBe(0.27);
-    // output price 1.1 / 1M
+    // 输出价格 1.1 / 1M
     expect(estimateCost("deepseek-chat", 0, 1_000_000)).toBe(1.1);
   });
 
@@ -74,7 +74,7 @@ describe("recordLlmCall / stats", () => {
       operation: "chat",
       latencyMs: 50,
       totalTokens: 1000,
-      completionText: "abcd", // estimated -> 1 token
+      completionText: "abcd", // 估算 -> 1 个 token
     });
 
     expect(trace.totalTokens).toBe(1000);

@@ -1,25 +1,25 @@
 /**
- * Pure ranking helpers for hybrid retrieval.
+ * 用于混合检索的纯排序辅助函数。
  *
- * Two-stage design:
- *   1. Recall: vector search + keyword search each produce a ranked id list.
- *   2. Fusion + rerank: Reciprocal Rank Fusion (RRF) merges the lists by rank
- *      (rank-based, so it needs no score calibration between heterogeneous
- *      signals), then a lexical-coverage boost reranks the fused candidates.
+ * 两阶段设计：
+ *   1. 召回：向量检索 + 关键词检索各自产出一个按序排列的 id 列表。
+ *   2. 融合 + 重排：倒数排名融合（RRF）按排名合并各列表
+ *      （基于排名，因此无需在异构信号之间做分数校准），
+ *      随后用词面覆盖率加成对融合后的候选进行重排。
  *
- * All functions here are pure so they can be unit-tested without a database.
+ * 这里的所有函数都是纯函数，因此无需数据库即可进行单元测试。
  */
 
-/** Standard RRF constant; dampens the influence of very top ranks. */
+/** 标准 RRF 常数；用于削弱最靠前排名的影响。 */
 export const RRF_K = 60;
 
-/** Weight of the lexical-coverage boost applied on top of the RRF score. */
+/** 在 RRF 分数之上叠加的词面覆盖率加成的权重。 */
 export const COVERAGE_BONUS = 0.5;
 
 /**
- * Reciprocal Rank Fusion across multiple ranked id lists.
- * score(doc) = Σ 1 / (k + rank + 1) over every list containing the doc,
- * where rank is 0-based within each list.
+ * 对多个按序排列的 id 列表做倒数排名融合。
+ * score(doc) = Σ 1 / (k + rank + 1)，对包含该 doc 的每个列表求和，
+ * 其中 rank 在每个列表内从 0 开始计数。
  */
 export function rrfFuse(rankLists: string[][], k: number = RRF_K): Map<string, number> {
   const scores = new Map<string, number>();
@@ -32,8 +32,8 @@ export function rrfFuse(rankLists: string[][], k: number = RRF_K): Map<string, n
 }
 
 /**
- * Fraction of query terms that appear in the chunk content (case-insensitive).
- * Acts as a precision signal to complement rank-based fusion.
+ * 出现在 chunk 内容中的查询词占比（大小写不敏感）。
+ * 作为精确率信号，补充基于排名的融合。
  */
 export function computeCoverage(content: string, terms: string[]): number {
   if (terms.length === 0 || !content) return 0;
@@ -46,8 +46,8 @@ export function computeCoverage(content: string, terms: string[]): number {
 }
 
 /**
- * Final rerank score: RRF score boosted by lexical coverage.
- * A chunk that ranks well in both signals AND covers more query terms wins.
+ * 最终重排分数：RRF 分数按词面覆盖率加成。
+ * 在两个信号上都排名靠前、且覆盖更多查询词的 chunk 胜出。
  */
 export function rerankScore(
   rrf: number,

@@ -84,7 +84,7 @@ function formatLatency(ms: number) {
 
 type Tab = "logs" | "llm";
 
-/** Left-side drawer with server logs & LLM observability (opened from the nav rail). */
+/** 左侧抽屉，展示服务端日志与 LLM 可观测性数据（由导航栏打开）。 */
 export function LogsDrawer() {
   const { logsOpen: open, setLogsOpen: setOpen } = useUiStore();
   const [tab, setTab] = useState<Tab>("logs");
@@ -120,19 +120,19 @@ export function LogsDrawer() {
         : levelFilter === "error"
         ? allLogs.filter((e) => e.level === "error" || e.level === "fatal")
         : allLogs.filter((e) => e.level === levelFilter);
-    // Newest first (time descending)
+    // 最新的在前（按时间降序）
     return [...filtered].sort((a, b) => b.time.localeCompare(a.time));
   }, [allLogs, levelFilter]);
 
   const llmCalls = useMemo(() => {
     const calls = llmQuery.data?.calls ?? [];
-    // Newest first (ids are monotonically increasing)
+    // 最新的在前（id 单调递增）
     return [...calls].sort((a, b) => b.id - a.id);
   }, [llmQuery.data]);
 
   const isFetching = tab === "logs" ? logsQuery.isFetching : llmQuery.isFetching;
 
-  // Lock background scroll and support ESC to close while the drawer is open
+  // 抽屉打开时锁定背景滚动，并支持按 ESC 关闭
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
@@ -153,14 +153,14 @@ export function LogsDrawer() {
 
   return (
     <>
-      {/* Backdrop */}
+      {/* 遮罩层 */}
       <div
         className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] animate-in fade-in-0"
         onClick={() => setOpen(false)}
       />
-      {/* Drawer - slides in from left */}
+      {/* 抽屉 - 从左侧滑入 */}
       <div className="fixed bottom-0 left-0 top-0 z-50 flex w-[600px] max-w-[92vw] flex-col border-r bg-card shadow-2xl animate-slide-in-from-left">
-        {/* Header */}
+        {/* 头部 */}
         <div className="flex items-center justify-between px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <div className="grid h-8 w-8 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -193,7 +193,7 @@ export function LogsDrawer() {
         </div>
         <Separator />
 
-        {/* Toolbar: tab switcher + (logs only) level filters */}
+        {/* 工具栏：标签页切换 +（仅日志）级别筛选 */}
         <div className="flex flex-wrap items-center gap-2 px-4 py-2.5">
           <div className="flex items-center gap-0.5 rounded-lg bg-muted p-0.5">
             {(
@@ -242,7 +242,7 @@ export function LogsDrawer() {
         </div>
         <Separator />
 
-        {/* Body */}
+        {/* 主体 */}
         {tab === "logs" ? (
           <LogsPanel
             logs={logs}
@@ -263,7 +263,7 @@ export function LogsDrawer() {
           />
         )}
 
-        {/* Footer */}
+        {/* 底部 */}
         <Separator />
         <div className="flex items-center justify-between px-4 py-2 text-[11px] text-muted-foreground">
           <span>
@@ -287,7 +287,7 @@ export function LogsDrawer() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Logs panel                                                          */
+/* 日志面板                                                          */
 /* ------------------------------------------------------------------ */
 
 function LogsPanel({
@@ -319,7 +319,7 @@ function LogsPanel({
             key={entry.id}
             className="min-w-0 rounded-lg border bg-card px-3 py-2 shadow-sm transition-colors hover:border-primary/30"
           >
-            {/* Meta row: level + module ... time */}
+            {/* 元信息行：级别 + 模块 …… 时间 */}
             <div className="flex min-w-0 items-center gap-2">
               <Badge
                 variant="outline"
@@ -341,14 +341,14 @@ function LogsPanel({
               </span>
             </div>
 
-            {/* Message */}
+            {/* 消息 */}
             {entry.msg && (
               <p className="mt-1.5 min-w-0 break-words text-xs text-foreground">
                 {entry.msg}
               </p>
             )}
 
-            {/* Structured data - pretty printed */}
+            {/* 结构化数据 - 格式化打印 */}
             {entry.data && Object.keys(entry.data).length > 0 && (
               <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 px-2 py-1.5 font-mono text-[11px] leading-relaxed text-muted-foreground">
                 {JSON.stringify(entry.data, null, 2)}
@@ -362,7 +362,7 @@ function LogsPanel({
 }
 
 /* ------------------------------------------------------------------ */
-/* LLM observability panel                                             */
+/* LLM 可观测性面板                                             */
 /* ------------------------------------------------------------------ */
 
 function LlmPanel({
@@ -382,7 +382,7 @@ function LlmPanel({
 }) {
   return (
     <div className="flex-1 overflow-y-auto bg-muted/30">
-      {/* Aggregate stats */}
+      {/* 聚合统计 */}
       {stats && (
         <div className="grid grid-cols-2 gap-2 border-b bg-card/60 p-3 sm:grid-cols-4">
           <StatCard
@@ -427,14 +427,14 @@ function LlmPanel({
 }
 
 /* ------------------------------------------------------------------ */
-/* LLM Call Card with expandable prompt detail                          */
+/* LLM 调用卡片，可展开 prompt 详情                          */
 /* ------------------------------------------------------------------ */
 
 function LlmCallCard({ call }: { call: LlmCall }) {
   const [expanded, setExpanded] = useState(false);
   const hasDetail = call.promptText || call.completionText;
 
-  // Estimate token distribution for the prompt
+  // 估算 prompt 的 token 分布
   const promptTokenBreakdown = useMemo(() => {
     if (!call.promptText) return null;
     const lines = call.promptText.split("\n");
@@ -472,7 +472,7 @@ function LlmCallCard({ call }: { call: LlmCall }) {
 
   return (
     <div className="min-w-0 rounded-lg border bg-card px-3 py-2 shadow-sm transition-colors hover:border-primary/30">
-      {/* Meta row: operation + provider/model ... time */}
+      {/* 元信息行：操作 + 提供商/模型 …… 时间 */}
       <div
         className={cn("flex min-w-0 items-center gap-2", hasDetail && "cursor-pointer")}
         onClick={() => hasDetail && setExpanded(!expanded)}
@@ -509,7 +509,7 @@ function LlmCallCard({ call }: { call: LlmCall }) {
         </span>
       </div>
 
-      {/* Metrics row */}
+      {/* 指标行 */}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <Clock className="h-3 w-3" />
@@ -528,24 +528,24 @@ function LlmCallCard({ call }: { call: LlmCall }) {
         </span>
       </div>
 
-      {/* Error detail */}
+      {/* 错误详情 */}
       {call.status === "error" && call.error && (
         <p className="mt-1.5 min-w-0 break-words text-[11px] text-destructive">
           {call.error}
         </p>
       )}
 
-      {/* Meta (e.g. retrieval diagnostics) */}
+      {/* 元信息（如检索诊断） */}
       {call.meta && Object.keys(call.meta).length > 0 && !expanded && (
         <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 px-2 py-1 font-mono text-[10px] leading-relaxed text-muted-foreground">
           {JSON.stringify(call.meta, null, 2)}
         </pre>
       )}
 
-      {/* Expanded prompt detail */}
+      {/* 展开的 prompt 详情 */}
       {expanded && (
         <div className="mt-3 space-y-3 border-t pt-3">
-          {/* Token distribution bar */}
+          {/* token 分布条 */}
           {promptTokenBreakdown && (
             <div>
               <div className="mb-1.5 flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
@@ -603,7 +603,7 @@ function LlmCallCard({ call }: { call: LlmCall }) {
             </div>
           )}
 
-          {/* Prompt text */}
+          {/* prompt 文本 */}
           {call.promptText && (
             <div>
               <div className="mb-1 text-[10px] font-medium text-muted-foreground">
@@ -615,7 +615,7 @@ function LlmCallCard({ call }: { call: LlmCall }) {
             </div>
           )}
 
-          {/* Completion text */}
+          {/* completion 文本 */}
           {call.completionText && (
             <div>
               <div className="mb-1 flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
@@ -628,7 +628,7 @@ function LlmCallCard({ call }: { call: LlmCall }) {
             </div>
           )}
 
-          {/* Meta expanded */}
+          {/* 元信息展开 */}
           {call.meta && Object.keys(call.meta).length > 0 && (
             <div>
               <div className="mb-1 text-[10px] font-medium text-muted-foreground">Meta</div>
@@ -644,7 +644,7 @@ function LlmCallCard({ call }: { call: LlmCall }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Shared bits                                                         */
+/* 通用组件                                                         */
 /* ------------------------------------------------------------------ */
 
 function StatCard({

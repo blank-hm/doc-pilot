@@ -9,7 +9,7 @@ const log = createChildLogger("chat-route");
 
 const chat = new Hono();
 
-// List conversations for a knowledge base
+// 列出某个知识库的对话
 chat.get("/conversations", async (c) => {
   const knowledgeBaseId = c.req.query("knowledgeBaseId");
   if (!knowledgeBaseId) {
@@ -31,7 +31,7 @@ chat.get("/conversations", async (c) => {
   return c.json({ success: true, data: mapped });
 });
 
-// Create a new conversation
+// 新建对话
 chat.post("/conversations", async (c) => {
   const { knowledgeBaseId } = await c.req.json<{ knowledgeBaseId: string }>();
 
@@ -53,7 +53,7 @@ chat.post("/conversations", async (c) => {
   return c.json({ success: true, data: mapped }, 201);
 });
 
-// Delete a conversation
+// 删除对话
 chat.delete("/conversations/:id", async (c) => {
   const id = c.req.param("id");
 
@@ -62,7 +62,7 @@ chat.delete("/conversations/:id", async (c) => {
   return c.json({ success: true });
 });
 
-// Get messages for a conversation
+// 获取某个对话的消息
 chat.get("/conversations/:id/messages", async (c) => {
   const id = c.req.param("id");
 
@@ -86,7 +86,7 @@ chat.get("/conversations/:id/messages", async (c) => {
   return c.json({ success: true, data: mapped });
 });
 
-// Send a message and get a streaming response
+// 发送消息并获取流式响应
 chat.post("/conversations/:id/messages", async (c) => {
   const conversationId = c.req.param("id");
   const { message } = await c.req.json<{ message: string }>();
@@ -95,7 +95,7 @@ chat.post("/conversations/:id/messages", async (c) => {
     return c.json({ success: false, error: "message is required" }, 400);
   }
 
-  // Save user message
+  // 保存用户消息
   await prisma.message.create({
     data: {
       conversationId,
@@ -104,7 +104,7 @@ chat.post("/conversations/:id/messages", async (c) => {
     },
   });
 
-  // Stream the response
+  // 流式返回响应
   return streamSSE(c, async (stream) => {
     try {
       let fullContent = "";
@@ -115,10 +115,10 @@ chat.post("/conversations/:id/messages", async (c) => {
         const { value, done } = await generator.next();
 
         if (done) {
-          // Generator returned the final value
+          // 生成器返回了最终值
           const result = value as { sources: any[]; tokenUsage: number };
 
-          // Save assistant message
+          // 保存助手消息
           const assistantMsg = await prisma.message.create({
             data: {
               conversationId,
@@ -135,19 +135,19 @@ chat.post("/conversations/:id/messages", async (c) => {
             },
           });
 
-          // Send sources event
+          // 发送 sources 事件
           await stream.writeSSE({
             event: "sources",
             data: JSON.stringify(result.sources),
           });
 
-          // Send done event
+          // 发送 done 事件
           await stream.writeSSE({
             event: "done",
             data: JSON.stringify({ messageId: assistantMsg.id }),
           });
 
-          // Auto-generate title for the first exchange and push it to the client
+          // 为首轮问答自动生成标题并推送给客户端
           const msgCount = await prisma.message.count({
             where: { conversationId, role: { in: ["user", "assistant"] } },
           });
@@ -166,7 +166,7 @@ chat.post("/conversations/:id/messages", async (c) => {
           break;
         }
 
-        // value is a content token; JSON-encode so whitespace/newlines survive SSE
+        // value 是一个内容 token；做 JSON 编码以保证空白/换行能在 SSE 中保留
         const token = value as string;
         fullContent += token;
 
@@ -181,7 +181,7 @@ chat.post("/conversations/:id/messages", async (c) => {
       const detail = error instanceof Error ? error.message : String(error);
       const userMessage = "模型调用失败，已自动重试仍未成功，请稍后再试";
 
-      // Persist a failure message into the conversation history (role: "error")
+      // 将一条失败消息持久化到对话历史（role: "error"）
       let messageId: string | undefined;
       const statusSuffix = status ? `（HTTP ${status}）` : "";
       const content = `⚠️ 回复生成失败：${userMessage}${statusSuffix}\n\n错误详情：${detail}`;
@@ -209,14 +209,13 @@ chat.post("/conversations/:id/messages", async (c) => {
         }),
       });
 
-      // Still give the conversation a title when the very first reply failed,
-      // so it never stays stuck on the "New Chat" placeholder.
+      // 即便首条回复失败，也要给对话生成标题，避免一直停留在「新对话」占位文案。
       try {
         const assistantCount = await prisma.message.count({
           where: { conversationId, role: "assistant" },
         });
         const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
-        if (assistantCount === 0 && conv && conv.title === "New Chat") {
+        if (assistantCount === 0 && conv && conv.title === "新对话") {
           const title = await generateConversationTitle(conversationId);
           await prisma.conversation.update({
             where: { id: conversationId },
@@ -234,7 +233,7 @@ chat.post("/conversations/:id/messages", async (c) => {
   });
 });
 
-// Submit feedback for a message
+// 为某条消息提交反馈
 chat.patch("/messages/:id/feedback", async (c) => {
   const messageId = c.req.param("id");
   const { feedback, reason } = await c.req.json<{
@@ -271,7 +270,7 @@ chat.patch("/messages/:id/feedback", async (c) => {
   });
 });
 
-// Get feedback stats for a knowledge base
+// 获取某个知识库的反馈统计
 chat.get("/feedback/stats", async (c) => {
   const knowledgeBaseId = c.req.query("knowledgeBaseId");
   if (!knowledgeBaseId) {
@@ -290,7 +289,7 @@ chat.get("/feedback/stats", async (c) => {
     }),
   ]);
 
-  // Get negative feedback reasons breakdown
+  // 获取负面反馈原因的细分统计
   const negativeMessages = await prisma.message.findMany({
     where: { conversation: { knowledgeBaseId }, feedback: "negative" },
     select: { feedbackReason: true },

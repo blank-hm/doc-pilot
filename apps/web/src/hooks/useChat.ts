@@ -28,7 +28,7 @@ export function useChat() {
     async (content: string) => {
       if (!currentConversation || isStreaming) return;
 
-      // Add user message to local state
+      // 将用户消息添加到本地状态
       const userMessage = {
         id: `temp-${Date.now()}`,
         conversationId: currentConversation.id,
@@ -40,7 +40,7 @@ export function useChat() {
       };
       addMessage(userMessage);
 
-      // Start streaming
+      // 开始流式接收
       setIsStreaming(true);
       setStreamingContent("");
       setStreamingSources([]);
@@ -80,8 +80,8 @@ export function useChat() {
               const data = line.slice(5).trim();
 
               if (currentEvent === "token") {
-                // Tokens are JSON-encoded on the server so whitespace and
-                // newlines survive transport; fall back to the raw value.
+                // token 在服务端以 JSON 编码，使空白与换行在传输过程中得以保留；
+                // 解析失败时回退到原始值。
                 try {
                   appendStreamingContent(JSON.parse(data));
                 } catch {
@@ -93,10 +93,10 @@ export function useChat() {
                   setStreamingSources(sources);
                 } catch {}
               } else if (currentEvent === "done") {
-                // Parse the final message
+                // 解析最终消息
                 try {
                   const { messageId } = JSON.parse(data);
-                  // Add the complete assistant message
+                  // 添加完整的助手消息
                   addMessage({
                     id: messageId,
                     conversationId: currentConversation.id,
@@ -108,8 +108,8 @@ export function useChat() {
                   });
                 } catch {}
               } else if (currentEvent === "title") {
-                // Server generated a title for this conversation: update the
-                // active conversation and refresh the sidebar list in place.
+                // 服务端为该对话生成了标题：更新当前对话，
+                // 并就地刷新侧边栏列表。
                 try {
                   const { title } = JSON.parse(data);
                   const conv = useChatStore.getState().currentConversation;
@@ -138,7 +138,7 @@ export function useChat() {
                   detail = data;
                 }
                 toast.error(title, detail);
-                // Write the failure into the conversation as a message
+                // 将失败作为一条消息写入对话
                 addMessage({
                   id: messageId || `error-${Date.now()}`,
                   conversationId: currentConversation.id,

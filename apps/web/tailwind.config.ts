@@ -3,7 +3,7 @@ import typography from "@tailwindcss/typography";
 import animate from "tailwindcss-animate";
 
 const config: Config = {
-  // Dark styles only apply with an explicit `.dark` class, never from OS media query
+  // 深色样式仅在显式添加 `.dark` 类时生效，绝不依据操作系统的媒体查询
   darkMode: "class",
   content: ["./src/**/*.{ts,tsx}"],
   theme: {

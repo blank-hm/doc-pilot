@@ -8,7 +8,7 @@ const log = createChildLogger("documents-route");
 
 const documents = new Hono();
 
-// List documents for a knowledge base
+// 列出某个知识库的文档
 documents.get("/", async (c) => {
   const knowledgeBaseId = c.req.query("knowledgeBaseId");
   if (!knowledgeBaseId) {
@@ -34,7 +34,7 @@ documents.get("/", async (c) => {
   return c.json({ success: true, data: mapped });
 });
 
-// Upload and process a document
+// 上传并处理文档
 documents.post("/upload", async (c) => {
   const body = await c.req.parseBody();
   const file = body["file"] as File;
@@ -44,7 +44,7 @@ documents.post("/upload", async (c) => {
     return c.json({ success: false, error: "file and knowledgeBaseId are required" }, 400);
   }
 
-  // Create document record
+  // 创建文档记录
   const doc = await prisma.document.create({
     data: {
       knowledgeBaseId,
@@ -55,11 +55,11 @@ documents.post("/upload", async (c) => {
     },
   });
 
-  // Convert file to buffer
+  // 将文件转换为 buffer
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
-  // Process asynchronously (don't block the response)
+  // 异步处理（不阻塞响应）
   processDocument(doc.id, buffer, file.type).catch((err) =>
     log.error({ err, documentId: doc.id }, "async document processing failed")
   );
@@ -78,7 +78,7 @@ documents.post("/upload", async (c) => {
   return c.json({ success: true, data: mapped }, 201);
 });
 
-// Delete a document
+// 删除文档
 documents.delete("/:id", async (c) => {
   const id = c.req.param("id");
 
@@ -89,7 +89,7 @@ documents.delete("/:id", async (c) => {
   return c.json({ success: true });
 });
 
-// Get chunks for a document with statistics
+// 获取某个文档的分块及统计信息
 documents.get("/:id/chunks", async (c) => {
   const documentId = c.req.param("id");
 
@@ -108,21 +108,21 @@ documents.get("/:id/chunks", async (c) => {
     select: { id: true, content: true, chunkIndex: true, metadata: true, createdAt: true },
   });
 
-  // Check embedding status via raw query
+  // 通过原生查询检查 embedding 状态
   const embeddingStatus = await prisma.$queryRawUnsafe<{ id: string; has_embedding: boolean }[]>(
     `SELECT id, (embedding IS NOT NULL) as has_embedding FROM document_chunks WHERE document_id = $1 ORDER BY chunk_index ASC`,
     documentId
   );
   const embeddingMap = new Map(embeddingStatus.map((e) => [e.id, e.has_embedding]));
 
-  // Compute statistics
+  // 计算统计信息
   const charLengths = chunks.map((ch) => ch.content.length);
   const totalChars = charLengths.reduce((a, b) => a + b, 0);
   const avgChars = chunks.length > 0 ? Math.round(totalChars / chunks.length) : 0;
   const maxChars = charLengths.length > 0 ? Math.max(...charLengths) : 0;
   const minChars = charLengths.length > 0 ? Math.min(...charLengths) : 0;
 
-  // Estimate tokens (CJK ~1 token/char, Latin ~1 token/4 chars)
+  // 估算 token（中日韩约 1 token/字，拉丁约 1 token/4 字符）
   const estimateTokens = (text: string): number => {
     const cjk = (text.match(/[\u4e00-\u9fa5]/g) || []).length;
     const latin = text.length - cjk;
@@ -133,7 +133,7 @@ documents.get("/:id/chunks", async (c) => {
   const totalTokens = tokenCounts.reduce((a, b) => a + b, 0);
   const avgTokens = chunks.length > 0 ? Math.round(totalTokens / chunks.length) : 0;
 
-  // Length distribution buckets for visualization
+  // 用于可视化的长度分布分桶
   const buckets = [0, 100, 200, 300, 400, 500, 600, 800, 1000, Infinity];
   const distribution: { range: string; count: number }[] = [];
   for (let i = 0; i < buckets.length - 1; i++) {

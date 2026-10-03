@@ -12,7 +12,7 @@ interface SourcesProps {
   sources: MessageSource[];
 }
 
-/** Collapsible retrieval citations attached to an assistant answer. */
+/** 附加在助手回答上的可折叠检索引用。 */
 export function Sources({ sources }: SourcesProps) {
   const [open, setOpen] = useState(false);
   if (sources.length === 0) return null;

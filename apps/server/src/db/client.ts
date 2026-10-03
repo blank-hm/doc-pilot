@@ -6,8 +6,8 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 function createPrismaClient(): PrismaClient {
-  // Prisma 7 requires a driver adapter. PrismaPg accepts a pg.PoolConfig and
-  // manages the underlying connection pool for us.
+  // Prisma 7 需要驱动适配器。PrismaPg 接受 pg.PoolConfig，
+  // 并为我们管理底层连接池。
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
   return new PrismaClient({ adapter });
 }

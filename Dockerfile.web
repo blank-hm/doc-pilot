@@ -1,30 +1,30 @@
-# ---- Build stage ----
+# ---- 构建阶段 ----
 FROM node:20-alpine AS builder
 RUN corepack enable && corepack prepare pnpm@9.12.0 --activate
 
 WORKDIR /app
 
-# Copy workspace manifests first for better layer caching
+# 先复制 workspace 清单文件，以获得更好的层缓存
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/web/package.json apps/web/
 
 RUN pnpm install --frozen-lockfile
 
-# Copy source
+# 复制源码
 COPY packages/shared packages/shared
 COPY apps/web apps/web
 
-# Build Next.js (standalone output)
+# 构建 Next.js（standalone 输出）
 WORKDIR /app/apps/web
 
-# Set build-time env (can be overridden at runtime)
+# 设置构建期环境变量（可在运行时覆盖）
 ARG NEXT_PUBLIC_SERVER_URL=http://localhost:4000
 ENV NEXT_PUBLIC_SERVER_URL=$NEXT_PUBLIC_SERVER_URL
 
 RUN pnpm run build
 
-# ---- Production stage ----
+# ---- 生产阶段 ----
 FROM node:20-alpine AS runner
 
 WORKDIR /app
@@ -32,7 +32,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 
-# Copy standalone output
+# 复制 standalone 输出
 COPY --from=builder /app/apps/web/.next/standalone ./
 COPY --from=builder /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=builder /app/apps/web/public ./apps/web/public

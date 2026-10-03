@@ -9,8 +9,8 @@ const log = createChildLogger("provider");
 export type ProviderName = "deepseek" | "gemini" | "siliconflow";
 
 /**
- * Provider manager - manages the active LLM provider at runtime.
- * Supports hot-switching between providers via API.
+ * Provider 管理器 —— 在运行时管理当前启用的 LLM provider。
+ * 支持通过 API 在 provider 之间热切换。
  */
 class ProviderManager {
   private activeProvider: LLMProvider;
@@ -23,7 +23,7 @@ class ProviderManager {
       ["siliconflow", () => new SiliconFlowProvider() as LLMProvider],
     ]);
 
-    // Default to SiliconFlow, or use env-configured provider
+    // 默认使用 SiliconFlow，或使用环境变量配置的 provider
     const defaultProvider = (process.env.DEFAULT_PROVIDER as ProviderName) || "siliconflow";
     this.activeProvider = this.createProvider(defaultProvider);
     log.info({ provider: defaultProvider }, "provider manager initialized");
@@ -38,14 +38,14 @@ class ProviderManager {
   }
 
   /**
-   * Get the currently active provider
+   * 获取当前启用的 provider
    */
   getProvider(): LLMProvider {
     return this.activeProvider;
   }
 
   /**
-   * Switch to a different provider
+   * 切换到另一个 provider
    */
   setProvider(name: ProviderName): LLMProvider {
     this.activeProvider = this.createProvider(name);
@@ -54,14 +54,14 @@ class ProviderManager {
   }
 
   /**
-   * Get the name of the active provider
+   * 获取当前启用 provider 的名称
    */
   getActiveProviderName(): ProviderName {
     return this.activeProvider.name as ProviderName;
   }
 
   /**
-   * List all available providers
+   * 列出所有可用的 provider
    */
   getAvailableProviders(): { name: string; displayName: string }[] {
     return Array.from(this.providers.entries()).map(([name, factory]) => {
@@ -71,5 +71,5 @@ class ProviderManager {
   }
 }
 
-// Singleton instance
+// 单例实例
 export const providerManager = new ProviderManager();

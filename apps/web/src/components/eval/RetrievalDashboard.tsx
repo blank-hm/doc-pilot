@@ -75,7 +75,7 @@ export function RetrievalDashboard({ knowledgeBaseId }: RetrievalDashboardProps)
 
   return (
     <div className="flex h-full flex-col">
-      {/* Search bar */}
+      {/* 搜索栏 */}
       <div className="border-b bg-card px-6 py-4">
         <form onSubmit={handleSubmit} className="flex items-center gap-3">
           <div className="relative flex-1">
@@ -108,7 +108,7 @@ export function RetrievalDashboard({ knowledgeBaseId }: RetrievalDashboardProps)
           </Button>
         </form>
 
-        {/* Strategy tabs */}
+        {/* 策略标签页 */}
         <div className="mt-3 flex items-center gap-1">
           {STRATEGY_TABS.map((tab) => (
             <Button
@@ -124,7 +124,7 @@ export function RetrievalDashboard({ knowledgeBaseId }: RetrievalDashboardProps)
               onClick={() => {
                 setStrategy(tab.key);
                 if (submittedQuery) {
-                  // Re-trigger query with new strategy
+                  // 使用新策略重新触发查询
                   evalQuery.refetch();
                 }
               }}
@@ -136,7 +136,7 @@ export function RetrievalDashboard({ knowledgeBaseId }: RetrievalDashboardProps)
         </div>
       </div>
 
-      {/* Results area */}
+      {/* 结果区 */}
       <div className="flex-1 overflow-y-auto bg-muted/20 p-6">
         {!submittedQuery ? (
           <EmptyEval />
@@ -154,10 +154,10 @@ export function RetrievalDashboard({ knowledgeBaseId }: RetrievalDashboardProps)
           </div>
         ) : data ? (
           <div className="space-y-6">
-            {/* Stats overview */}
+            {/* 统计概览 */}
             <EvalStats data={data} />
 
-            {/* Tokenized terms */}
+            {/* 分词词项 */}
             <div className="rounded-xl border bg-card p-4">
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 分词结果 ({data.termsCount} terms)
@@ -171,7 +171,7 @@ export function RetrievalDashboard({ knowledgeBaseId }: RetrievalDashboardProps)
               </div>
             </div>
 
-            {/* Strategy comparison or single strategy results */}
+            {/* 策略对比或单策略结果 */}
             {data.strategies ? (
               <CompareView strategies={data.strategies} />
             ) : data.chunks ? (
@@ -185,7 +185,7 @@ export function RetrievalDashboard({ knowledgeBaseId }: RetrievalDashboardProps)
 }
 
 /* ------------------------------------------------------------------ */
-/* Stats overview                                                      */
+/* 统计概览                                                      */
 /* ------------------------------------------------------------------ */
 
 function EvalStats({ data }: { data: EvalRetrievalResponse }) {
@@ -214,7 +214,7 @@ function MiniStat({ icon, label, value }: { icon: React.ReactNode; label: string
 }
 
 /* ------------------------------------------------------------------ */
-/* Compare view: side-by-side strategy results                         */
+/* 对比视图：各策略结果并排展示                         */
 /* ------------------------------------------------------------------ */
 
 function CompareView({ strategies }: { strategies: EvalStrategyResult[] }) {
@@ -239,7 +239,7 @@ function CompareView({ strategies }: { strategies: EvalStrategyResult[] }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Chunk result list                                                    */
+/* 分片结果列表                                                    */
 /* ------------------------------------------------------------------ */
 
 function ChunkList({
@@ -283,7 +283,7 @@ function ChunkCard({ chunk }: { chunk: EvalChunkResult }) {
 
   return (
     <div className="px-4 py-3 transition-colors hover:bg-muted/30">
-      {/* Header row */}
+      {/* 标题行 */}
       <div className="flex items-start gap-3">
         <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-xs font-bold text-primary">
           #{chunk.finalRank + 1}
@@ -299,7 +299,7 @@ function ChunkCard({ chunk }: { chunk: EvalChunkResult }) {
             </span>
           </div>
 
-          {/* Content preview */}
+          {/* 内容预览 */}
           <p
             className={cn(
               "mt-1.5 cursor-pointer text-xs leading-relaxed text-foreground/80",
@@ -320,7 +320,7 @@ function ChunkCard({ chunk }: { chunk: EvalChunkResult }) {
         </div>
       </div>
 
-      {/* Score bars */}
+      {/* 得分条 */}
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
         <ScoreBar
           label="向量得分"
@@ -403,7 +403,7 @@ function ScoreBar({
 }
 
 /* ------------------------------------------------------------------ */
-/* Empty state                                                          */
+/* 空状态                                                          */
 /* ------------------------------------------------------------------ */
 
 function EmptyEval() {

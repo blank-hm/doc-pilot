@@ -33,7 +33,7 @@ interface ChunkInspectorProps {
 export function ChunkInspector({ knowledgeBaseId }: ChunkInspectorProps) {
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
 
-  // Fetch documents for the current knowledge base
+  // 获取当前知识库的文档
   const docsQuery = useQuery({
     queryKey: ["documents", knowledgeBaseId],
     queryFn: async () => {
@@ -45,7 +45,7 @@ export function ChunkInspector({ knowledgeBaseId }: ChunkInspectorProps) {
   const documents = docsQuery.data ?? [];
   const readyDocs = documents.filter((d) => d.status === "ready");
 
-  // Fetch chunks for the selected document
+  // 获取所选文档的分片
   const chunksQuery = useQuery({
     queryKey: ["document-chunks", selectedDocId],
     queryFn: async () => {
@@ -59,7 +59,7 @@ export function ChunkInspector({ knowledgeBaseId }: ChunkInspectorProps) {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Document selector */}
+      {/* 文档选择器 */}
       <div className="border-b bg-card px-6 py-4">
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2">
@@ -94,7 +94,7 @@ export function ChunkInspector({ knowledgeBaseId }: ChunkInspectorProps) {
         </div>
       </div>
 
-      {/* Content */}
+      {/* 内容区 */}
       <div className="flex-1 overflow-y-auto bg-muted/20 p-6">
         {!selectedDocId ? (
           <EmptyChunks />
@@ -112,13 +112,13 @@ export function ChunkInspector({ knowledgeBaseId }: ChunkInspectorProps) {
           </div>
         ) : chunkData ? (
           <div className="space-y-6">
-            {/* Stats overview */}
+            {/* 统计概览 */}
             <StatsGrid stats={chunkData.stats} />
 
-            {/* Length distribution */}
+            {/* 长度分布 */}
             <DistributionChart distribution={chunkData.stats.distribution} />
 
-            {/* Chunk list */}
+            {/* 分片列表 */}
             <ChunkList chunks={chunkData.chunks} />
           </div>
         ) : null}
@@ -128,7 +128,7 @@ export function ChunkInspector({ knowledgeBaseId }: ChunkInspectorProps) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Stats grid                                                           */
+/* 统计网格                                                           */
 /* ------------------------------------------------------------------ */
 
 function StatsGrid({ stats }: { stats: ChunkStats }) {
@@ -200,7 +200,7 @@ function StatCard({
 }
 
 /* ------------------------------------------------------------------ */
-/* Distribution chart (pure CSS bars)                                   */
+/* 分布图（纯 CSS 柱状条）                                   */
 /* ------------------------------------------------------------------ */
 
 function DistributionChart({
@@ -242,7 +242,7 @@ function DistributionChart({
 }
 
 /* ------------------------------------------------------------------ */
-/* Chunk list                                                           */
+/* 分片列表                                                           */
 /* ------------------------------------------------------------------ */
 
 function ChunkList({ chunks }: { chunks: ChunkDetail[] }) {
@@ -276,12 +276,12 @@ function ChunkList({ chunks }: { chunks: ChunkDetail[] }) {
                 className="flex cursor-pointer items-start gap-3"
                 onClick={() => toggle(chunk.id)}
               >
-                {/* Index badge */}
+                {/* 序号徽标 */}
                 <div className="grid h-6 w-6 shrink-0 place-items-center rounded bg-muted text-[10px] font-bold tabular-nums text-muted-foreground">
                   {chunk.chunkIndex}
                 </div>
 
-                {/* Content */}
+                {/* 内容 */}
                 <div className="min-w-0 flex-1">
                   <p
                     className={cn(
@@ -293,7 +293,7 @@ function ChunkList({ chunks }: { chunks: ChunkDetail[] }) {
                   </p>
                 </div>
 
-                {/* Meta */}
+                {/* 元信息 */}
                 <div className="flex shrink-0 items-center gap-2">
                   <Badge
                     variant="outline"
@@ -328,7 +328,7 @@ function ChunkList({ chunks }: { chunks: ChunkDetail[] }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Empty state                                                          */
+/* 空状态                                                          */
 /* ------------------------------------------------------------------ */
 
 function EmptyChunks() {

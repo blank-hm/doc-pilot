@@ -3,15 +3,15 @@ import { createChildLogger } from "./logger.js";
 const log = createChildLogger("retry");
 
 export interface RetryOptions {
-  /** Max number of retries (excluding the first attempt). */
+  /** 最大重试次数（不含首次尝试）。 */
   maxRetries?: number;
-  /** Base delay in ms for exponential backoff. */
+  /** 指数退避的基础延迟（毫秒）。 */
   baseDelayMs?: number;
-  /** Upper bound for a single backoff delay in ms. */
+  /** 单次退避延迟的上限（毫秒）。 */
   maxDelayMs?: number;
-  /** Predicate deciding whether an error is retryable. */
+  /** 判断错误是否可重试的谓词函数。 */
   shouldRetry?: (error: unknown) => boolean;
-  /** Label used in retry logs. */
+  /** 重试日志中使用的标签。 */
   context?: string;
 }
 
@@ -39,9 +39,9 @@ function getStatusCode(err: unknown): number | undefined {
 }
 
 /**
- * Decide whether an error is transient and worth retrying.
- * Retries rate-limit (429), server errors (5xx) and network-level failures;
- * does NOT retry other 4xx client errors (auth, bad request, not found).
+ * 判断错误是否为值得重试的瞬时错误。
+ * 会对限流（429）、服务端错误（5xx）和网络层失败进行重试；
+ * 不会重试其他 4xx 客户端错误（鉴权、请求错误、未找到）。
  */
 export function isRetryableError(err: unknown): boolean {
   const status = getStatusCode(err);
@@ -65,8 +65,8 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
- * Run an async function with automatic retries on transient failures,
- * using exponential backoff with jitter.
+ * 运行一个异步函数，在瞬时失败时自动重试，
+ * 采用带抖动的指数退避策略。
  */
 export async function withRetry<T>(
   fn: () => Promise<T>,
@@ -93,7 +93,7 @@ export async function withRetry<T>(
       }
 
       const backoff = Math.min(maxDelayMs, baseDelayMs * 2 ** attempt);
-      // Full-ish jitter: wait between 50%~100% of the computed backoff
+      // 近似完全抖动：在计算出的退避值的 50%~100% 之间等待
       const waitMs = Math.round(backoff * (0.5 + Math.random() * 0.5));
 
       log.warn(

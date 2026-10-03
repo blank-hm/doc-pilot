@@ -37,7 +37,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
     try {
       await apiClient.submitFeedback(message.id, type);
     } catch {
-      // Silently fail
+      // 静默失败
     }
   };
 
@@ -47,7 +47,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
     try {
       await apiClient.submitFeedback(message.id, "negative", reason);
     } catch {
-      // Silently fail
+      // 静默失败
     }
   };
 
@@ -90,7 +90,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
         </div>
         {message.sources && <Sources sources={message.sources} />}
 
-        {/* Action bar: feedback + copy */}
+        {/* 操作栏：反馈 + 复制 */}
         <div className="mt-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
           <button
             onClick={handleCopy}
@@ -125,7 +125,7 @@ export function MessageBubble({ message }: MessageBubbleProps) {
           </button>
         </div>
 
-        {/* Negative feedback reasons */}
+        {/* 负面反馈原因 */}
         {showReasons && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/40 p-2">
             <span className="text-[11px] text-muted-foreground">原因:</span>

@@ -4,7 +4,7 @@ import { getRecentLlmCalls, getLlmStats } from "../lib/observability.js";
 
 const logs = new Hono();
 
-// Get recent server logs (in-memory ring buffer)
+// 获取近期服务端日志（内存环形缓冲区）
 logs.get("/", (c) => {
   const limitParam = c.req.query("limit");
   const limit = limitParam ? Math.min(Number(limitParam) || 200, 500) : 200;
@@ -12,7 +12,7 @@ logs.get("/", (c) => {
   return c.json({ success: true, data: getRecentLogs(limit) });
 });
 
-// Get recent LLM call traces + aggregate stats (in-memory ring buffer)
+// 获取近期 LLM 调用 trace 及聚合统计（内存环形缓冲区）
 logs.get("/llm-calls", (c) => {
   const limitParam = c.req.query("limit");
   const limit = limitParam ? Math.min(Number(limitParam) || 100, 200) : 100;

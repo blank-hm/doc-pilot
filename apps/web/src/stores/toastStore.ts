@@ -36,7 +36,7 @@ export const useToastStore = create<ToastState>((set, get) => ({
   dismiss: (id) => set((state) => ({ toasts: state.toasts.filter((t) => t.id !== id) })),
 }));
 
-/** Imperative helpers usable outside React components. */
+/** 可在 React 组件之外使用的命令式辅助方法。 */
 export const toast = {
   error: (title: string, message?: string) =>
     useToastStore.getState().push({ type: "error", title, message }),

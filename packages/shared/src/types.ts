@@ -1,8 +1,8 @@
 // ============================================================
-// Doc Pilot - Shared Types
+// Doc Pilot - 共享类型定义
 // ============================================================
 
-// --- Knowledge Base ---
+// --- 知识库 ---
 export interface KnowledgeBase {
   id: string;
   name: string;
@@ -15,7 +15,7 @@ export interface CreateKnowledgeBaseInput {
   description?: string;
 }
 
-// --- Document ---
+// --- 文档 ---
 export type DocumentStatus = "processing" | "ready" | "failed";
 
 export interface Document {
@@ -29,7 +29,7 @@ export interface Document {
   createdAt: string;
 }
 
-// --- Document Chunk ---
+// --- 文档分块 ---
 export interface DocumentChunk {
   id: string;
   documentId: string;
@@ -38,7 +38,7 @@ export interface DocumentChunk {
   metadata: Record<string, unknown> | null;
 }
 
-// --- Conversation ---
+// --- 对话 ---
 export interface Conversation {
   id: string;
   knowledgeBaseId: string;
@@ -46,7 +46,7 @@ export interface Conversation {
   createdAt: string;
 }
 
-// --- Message ---
+// --- 消息 ---
 export type MessageRole = "user" | "assistant" | "error";
 
 export interface MessageSource {
@@ -69,7 +69,7 @@ export interface Message {
   createdAt: string;
 }
 
-// --- Chat ---
+// --- 聊天 ---
 export interface ChatRequest {
   conversationId: string;
   message: string;
@@ -82,14 +82,14 @@ export interface ChatStreamChunk {
   error?: string;
 }
 
-// --- API Response ---
+// --- API 响应 ---
 export interface ApiResponse<T> {
   success: boolean;
   data: T;
   error?: string;
 }
 
-// --- Provider Config ---
+// --- Provider 配置 ---
 export type ProviderName = "deepseek" | "gemini" | "siliconflow";
 
 export interface ProviderInfo {

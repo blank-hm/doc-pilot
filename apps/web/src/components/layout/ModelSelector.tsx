@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/tooltip";
 import { Bot, Check, ChevronDown, Loader2 } from "lucide-react";
 
-/** Header dropdown for hot-switching the active LLM provider. */
+/** 顶栏下拉菜单，用于热切换当前 LLM 提供商。 */
 export function ModelSelector() {
   const { providerConfig, isLoading, switchProvider, isSwitching } =
     useProvider();

@@ -15,12 +15,12 @@ export interface KeywordSearchResult {
   content: string;
   chunkIndex: number;
   metadata: Record<string, unknown> | null;
-  /** Number of distinct query terms found in the chunk content. */
+  /** 在 chunk 内容中找到的不同查询词的数量。 */
   matchCount: number;
 }
 
 /**
- * Store embedding vector for a document chunk
+ * 为文档 chunk 存储 embedding 向量
  */
 export async function storeEmbedding(
   chunkId: string,
@@ -34,7 +34,7 @@ export async function storeEmbedding(
 }
 
 /**
- * Search for similar chunks using cosine similarity
+ * 使用余弦相似度检索相似的 chunk
  */
 export async function searchSimilar(
   embedding: number[],
@@ -64,12 +64,11 @@ export async function searchSimilar(
 }
 
 /**
- * Lexical (keyword) search over chunk content.
+ * 对 chunk 内容做词面（关键词）检索。
  *
- * Counts how many of the given terms appear as case-insensitive substrings of
- * each chunk and ranks by that count. Substring matching works for both Latin
- * words and CJK bigrams without needing a language-specific text-search parser.
- * `count(*)` is cast to int so Prisma returns a number instead of a BigInt.
+ * 统计给定词元中有多少个以大小写不敏感的子串形式出现在每个 chunk 中，
+ * 并按该数量排序。子串匹配对拉丁词和中日韩二元组都适用，无需针对特定语言的
+ * 全文检索解析器。`count(*)` 被转换为 int，使 Prisma 返回 number 而非 BigInt。
  */
 export async function searchKeyword(
   terms: string[],

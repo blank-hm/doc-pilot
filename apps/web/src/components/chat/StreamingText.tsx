@@ -20,7 +20,7 @@ export function StreamingText({ content, sources }: StreamingTextProps) {
         <div className="break-words text-sm leading-relaxed prose prose-sm max-w-none dark:prose-invert">
           <ReactMarkdown>{content}</ReactMarkdown>
         </div>
-        {/* Streaming cursor */}
+        {/* 流式光标 */}
         <span className="-mt-2 inline-block h-4 w-[2px] animate-pulse rounded bg-primary" />
         <Sources sources={sources} />
       </div>

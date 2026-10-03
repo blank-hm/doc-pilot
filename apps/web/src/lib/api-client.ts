@@ -37,7 +37,7 @@ export interface LlmStats {
   avgLatencyMs: number;
 }
 
-// --- Retrieval Evaluation Types ---
+// --- 检索评估类型 ---
 export interface EvalChunkResult {
   chunkId: string;
   documentId: string;
@@ -79,7 +79,7 @@ export interface EvalRetrievalResponse {
   strategies?: EvalStrategyResult[];
 }
 
-// --- Document Chunks Types ---
+// --- 文档分块类型 ---
 export interface ChunkDetail {
   id: string;
   chunkIndex: number;
@@ -140,7 +140,7 @@ async function request<T>(
 }
 
 export const apiClient = {
-  // Knowledge Bases
+  // 知识库
   getKnowledgeBases: () => request("/api/knowledge-bases"),
 
   createKnowledgeBase: (data: { name: string; description?: string }) =>
@@ -152,7 +152,7 @@ export const apiClient = {
   deleteKnowledgeBase: (id: string) =>
     request(`/api/knowledge-bases/${id}`, { method: "DELETE" }),
 
-  // Documents
+  // 文档
   getDocuments: (knowledgeBaseId: string) =>
     request(`/api/documents?knowledgeBaseId=${knowledgeBaseId}`),
 
@@ -165,7 +165,7 @@ export const apiClient = {
   deleteDocument: (id: string) =>
     request(`/api/documents/${id}`, { method: "DELETE" }),
 
-  // Conversations
+  // 对话
   getConversations: (knowledgeBaseId: string) =>
     request(`/api/chat/conversations?knowledgeBaseId=${knowledgeBaseId}`),
 
@@ -178,11 +178,11 @@ export const apiClient = {
   deleteConversation: (id: string) =>
     request(`/api/chat/conversations/${id}`, { method: "DELETE" }),
 
-  // Messages
+  // 消息
   getMessages: (conversationId: string) =>
     request(`/api/chat/conversations/${conversationId}/messages`),
 
-  // Config
+  // 配置
   getProviderConfig: () => request<ProviderConfig>("/api/config/provider"),
 
   switchProvider: (provider: string) =>
@@ -191,17 +191,17 @@ export const apiClient = {
       body: JSON.stringify({ provider }),
     }),
 
-  // Logs
+  // 日志
   getLogs: (limit = 200) =>
     request<LogEntry[]>(`/api/logs?limit=${limit}`),
 
-  // LLM observability (call traces + aggregate stats)
+  // LLM 可观测性（调用 trace + 聚合统计）
   getLlmCalls: (limit = 100) =>
     request<{ calls: LlmCall[]; stats: LlmStats }>(
       `/api/logs/llm-calls?limit=${limit}`
     ),
 
-  // Retrieval evaluation
+  // 检索评估
   evalRetrieval: (params: {
     query: string;
     knowledgeBaseId: string;
@@ -219,11 +219,11 @@ export const apiClient = {
     );
   },
 
-  // Document chunks
+  // 文档分块
   getDocumentChunks: (documentId: string) =>
     request<DocumentChunksResponse>(`/api/documents/${documentId}/chunks`),
 
-  // Message feedback
+  // 消息反馈
   submitFeedback: (messageId: string, feedback: "positive" | "negative" | null, reason?: string) =>
     request(`/api/chat/messages/${messageId}/feedback`, {
       method: "PATCH",

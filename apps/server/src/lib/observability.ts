@@ -3,18 +3,17 @@ import { createChildLogger } from "./logger.js";
 const log = createChildLogger("observability");
 
 /**
- * LLM observability: an in-memory ring buffer of per-call traces capturing
- * latency, token usage and estimated cost, plus aggregate stats.
+ * LLM 可观测性：以内存环形缓冲区保存每次调用的 trace，记录延迟、
+ * token 用量与预估成本，并提供聚合统计。
  *
- * Design notes:
- * - Mirrors the log ring buffer in lib/logger.ts (zero extra infra, low latency).
- *   It is intentionally NOT persisted: a restart clears it. For production you
- *   would flush these traces to a DB / ClickHouse / Loki, or push spans to an
- *   OpenTelemetry collector. The recorder interface stays the same.
- * - Token counts prefer the provider-reported usage; when absent (common for
- *   streaming responses) we fall back to a heuristic estimator.
- * - Cost uses an approximate per-model price table; override via env to match
- *   your actual billing.
+ * 设计说明：
+ * - 与 lib/logger.ts 中的日志环形缓冲区思路一致（零额外基础设施、低延迟）。
+ *   它有意不做持久化：进程重启即清空。生产环境中你可以将这些 trace 落库到
+ *   DB / ClickHouse / Loki，或将 span 推送到 OpenTelemetry collector，
+ *   recorder 接口保持不变。
+ * - token 计数优先采用 provider 上报的用量；缺失时（流式响应常见）回退到
+ *   启发式估算。
+ * - 成本使用近似的按模型价格表；可通过环境变量覆盖以匹配实际计费。
  */
 
 export type LlmOperation =
@@ -25,7 +24,7 @@ export type LlmOperation =
   | "rerank";
 
 export interface LlmCallTrace {
-  /** Stable monotonically increasing id within the process lifetime. */
+  /** 在进程生命周期内稳定单调递增的 id。 */
   id: number;
   ts: string;
   provider: string;
@@ -40,9 +39,9 @@ export interface LlmCallTrace {
   conversationId?: string;
   error?: string;
   meta?: Record<string, unknown>;
-  /** Truncated prompt text for debugging (max 2000 chars). */
+  /** 用于调试的截断 prompt 文本（最多 2000 字符）。 */
   promptText?: string;
-  /** Truncated completion text for debugging (max 1000 chars). */
+  /** 用于调试的截断 completion 文本（最多 1000 字符）。 */
   completionText?: string;
 }
 
@@ -55,11 +54,11 @@ export interface LlmCallInput {
   conversationId?: string;
   error?: string;
   meta?: Record<string, unknown>;
-  /** Provider-reported token counts (preferred when available). */
+  /** provider 上报的 token 计数（可用时优先采用）。 */
   promptTokens?: number;
   completionTokens?: number;
   totalTokens?: number;
-  /** Raw text used to estimate tokens when the provider did not report usage. */
+  /** 当 provider 未上报用量时，用于估算 token 的原始文本。 */
   promptText?: string;
   completionText?: string;
 }
@@ -76,8 +75,8 @@ export interface LlmStats {
 const MAX_TRACES = 200;
 
 /**
- * Approximate list prices in USD per 1M tokens. These are rough defaults;
- * update them (or set the global env overrides below) to match real billing.
+ * 每 100 万 token 的近似标价（美元）。这些只是粗略默认值；
+ * 请更新它们（或设置下方的全局环境变量覆盖）以匹配真实计费。
  */
 const PRICING_PER_M: Record<string, { input: number; output: number }> = {
   "gemini-flash-latest": { input: 0.075, output: 0.3 },
@@ -91,9 +90,9 @@ const ENV_INPUT_PER_M = Number(process.env.LLM_COST_INPUT_PER_M) || 0;
 const ENV_OUTPUT_PER_M = Number(process.env.LLM_COST_OUTPUT_PER_M) || 0;
 
 /**
- * Heuristic token estimate: CJK characters count ~1 token each, other text
- * ~1 token per 4 characters. Good enough for cost/usage dashboards when the
- * provider does not return usage (e.g. most streaming responses).
+ * 启发式 token 估算：中日韩字符每个约计 1 token，其他文本约每 4 个字符
+ * 计 1 token。当 provider 不返回用量时（如大多数流式响应），足以用于
+ * 成本/用量看板。
  */
 export function estimateTokens(text: string): number {
   if (!text) return 0;
@@ -106,7 +105,7 @@ export function estimateTokens(text: string): number {
   return Math.ceil(cjk + other / 4);
 }
 
-/** Estimated cost in USD for a call, rounded to 6 decimals. */
+/** 单次调用的预估成本（美元），保留 6 位小数。 */
 export function estimateCost(
   model: string,
   promptTokens: number,
@@ -128,7 +127,7 @@ class TraceBuffer {
   private seq = 0;
 
   record(input: LlmCallInput): LlmCallTrace {
-    // Resolve token counts: prefer provider usage, else estimate from text.
+    // 解析 token 计数：优先用 provider 上报的用量，否则根据文本估算。
     let promptTokens: number;
     let completionTokens: number;
     let totalTokens: number;
@@ -213,17 +212,17 @@ class TraceBuffer {
 
 const traceBuffer = new TraceBuffer();
 
-/** Record a single LLM/embedding call. Returns the stored trace. */
+/** 记录单次 LLM/embedding 调用，返回已存储的 trace。 */
 export function recordLlmCall(input: LlmCallInput): LlmCallTrace {
   return traceBuffer.record(input);
 }
 
-/** Recent traces (oldest → newest), optionally limited to the last N. */
+/** 近期 trace（从旧到新），可选限制为最近 N 条。 */
 export function getRecentLlmCalls(limit?: number): LlmCallTrace[] {
   return traceBuffer.get(limit);
 }
 
-/** Aggregate stats over the retained traces. */
+/** 对保留的 trace 进行聚合统计。 */
 export function getLlmStats(): LlmStats {
   return traceBuffer.stats();
 }

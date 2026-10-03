@@ -33,13 +33,13 @@ interface NavRailProps {
   onViewChange: (view: AppView) => void;
 }
 
-/** Left icon rail: primary navigation with hover tooltips. */
+/** 左侧图标导航栏：带悬浮提示的主导航。 */
 export function NavRail({ activeView, onViewChange }: NavRailProps) {
   const { setLogsOpen } = useUiStore();
 
   return (
     <nav className="flex h-full w-14 flex-col items-center border-r bg-card py-3">
-      {/* Brand mark */}
+      {/* 品牌标识 */}
       <Tooltip>
         <TooltipTrigger asChild>
           <div className="grid h-9 w-9 cursor-default place-items-center rounded-xl bg-gradient-to-br from-primary to-primary/70 text-primary-foreground shadow-sm">
@@ -51,7 +51,7 @@ export function NavRail({ activeView, onViewChange }: NavRailProps) {
 
       <Separator className="my-3 w-6" />
 
-      {/* Primary views */}
+      {/* 主视图 */}
       <div className="flex flex-col gap-1">
         {NAV_ITEMS.map(({ key, label, icon: Icon }) => (
           <Tooltip key={key}>
@@ -75,7 +75,7 @@ export function NavRail({ activeView, onViewChange }: NavRailProps) {
         ))}
       </div>
 
-      {/* Bottom utilities */}
+      {/* 底部工具 */}
       <div className="mt-auto flex flex-col gap-1">
         <Tooltip>
           <TooltipTrigger asChild>

@@ -9,7 +9,7 @@ interface HeaderProps {
   description?: string;
 }
 
-/** Global top bar: knowledge base switcher, current view title, model selector. */
+/** 全局顶栏：知识库切换器、当前视图标题、模型选择器。 */
 export function Header({ title, description }: HeaderProps) {
   return (
     <header className="flex h-14 flex-shrink-0 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur">

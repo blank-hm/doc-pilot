@@ -12,8 +12,8 @@ interface ExportButtonProps {
 }
 
 /**
- * Export a conversation as a well-formatted Markdown file.
- * Includes citations/sources for each assistant message.
+ * 将对话导出为格式良好的 Markdown 文件。
+ * 为每条助手消息包含引用/来源。
  */
 export function ExportButton({ messages, conversationTitle }: ExportButtonProps) {
   const [exporting, setExporting] = useState(false);

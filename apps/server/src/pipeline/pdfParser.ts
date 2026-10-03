@@ -1,7 +1,7 @@
 import pdfParse from "pdf-parse";
 
 /**
- * Parse PDF buffer to extract text content
+ * 解析 PDF buffer 以提取文本内容
  */
 export async function parsePdf(buffer: Buffer): Promise<string> {
   const data = await pdfParse(buffer);
@@ -9,7 +9,7 @@ export async function parsePdf(buffer: Buffer): Promise<string> {
 }
 
 /**
- * Parse text content from different file types
+ * 从不同文件类型中解析文本内容
  */
 export async function parseDocument(
   buffer: Buffer,

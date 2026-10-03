@@ -3,15 +3,15 @@ import type { LLMProvider } from "./types.ts";
 import { withRetry } from "../lib/retry.js";
 
 /**
- * SiliconFlow provider implementation (OpenAI-compatible).
+ * SiliconFlow provider 实现（OpenAI 兼容）。
  *
- * Chat is served by SiliconFlow (https://api.siliconflow.cn/v1), which offers
- * permanently-free small models (Qwen/GLM/DeepSeek 9B 及以下) plus 注册赠额。
+ * Chat 由 SiliconFlow 提供（https://api.siliconflow.cn/v1），其提供
+ * 永久免费的小模型（Qwen/GLM/DeepSeek 9B 及以下）以及注册赠额。
  *
- * Embeddings intentionally reuse the shared DashScope config
- * (EMBEDDING_BASE_URL / EMBEDDING_API_KEY, text-embedding-v3 @768) so that
- * vectors stay compatible with the fixed `vector(768)` column and existing
- * indexed documents — no re-indexing needed when switching to this provider.
+ * Embedding 有意复用共享的 DashScope 配置
+ * （EMBEDDING_BASE_URL / EMBEDDING_API_KEY，text-embedding-v3 @768），
+ * 使向量与固定的 `vector(768)` 列及已建索引的文档保持兼容 ——
+ * 切换到该 provider 时无需重新建索引。
  */
 export class SiliconFlowProvider implements LLMProvider {
   readonly name = "siliconflow";
@@ -27,14 +27,14 @@ export class SiliconFlowProvider implements LLMProvider {
     this.client = new OpenAI({
       apiKey: process.env.SILICONFLOW_API_KEY,
       baseURL: process.env.SILICONFLOW_BASE_URL || "https://api.siliconflow.cn/v1",
-      // Retries are handled explicitly by withRetry() for consistent logging/control
+      // 重试由 withRetry() 显式处理，以保证日志/控制的一致性
       maxRetries: 0,
     });
 
-    // Free chat model, configurable via env since SiliconFlow's free lineup evolves.
+    // 免费 chat 模型，可通过环境变量配置，因为 SiliconFlow 的免费阵容会变化。
     this.chatModel = process.env.SILICONFLOW_CHAT_MODEL || "Qwen/Qwen2.5-7B-Instruct";
 
-    // Reuse the shared DashScope embedding endpoint (768-dim) for DB compatibility.
+    // 复用共享的 DashScope embedding 端点（768 维）以兼容数据库。
     const embeddingBaseURL =
       process.env.EMBEDDING_BASE_URL || "https://dashscope.aliyuncs.com/compatible-mode/v1";
     const embeddingApiKey = process.env.EMBEDDING_API_KEY;

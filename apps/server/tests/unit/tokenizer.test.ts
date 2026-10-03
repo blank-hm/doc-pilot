@@ -31,12 +31,12 @@ describe("tokenizeQuery", () => {
 
  it("dedupes repeated terms", () => {
     const terms = tokenizeQuery("rag rag RAG 检索 检索");
-    expect(new Set(terms).size).toBe(terms.length); // no duplicates
+    expect(new Set(terms).size).toBe(terms.length); // 无重复
     expect(terms.filter((t) => t === "rag").length).toBe(1);
   });
 
   it("caps the number of terms at 32", () => {
-    // 40 distinct CJK chars -> 1 whole run + 39 distinct bigrams = 40 terms
+    // 40 个不同的中日韩字符 -> 1 个完整词串 + 39 个不同的二元组 = 40 个词
     let s = "";
     for (let i = 0; i < 40; i++) s += String.fromCharCode(0x4e00 + i);
     const terms = tokenizeQuery(s);

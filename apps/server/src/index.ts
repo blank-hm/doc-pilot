@@ -15,14 +15,14 @@ import { logger } from "./lib/logger.js";
 
 const app = new Hono();
 
-// Error handling
+// 错误处理
 setupErrorHandler(app);
 
-// Middleware
+// 中间件
 app.use("/*", cors());
 app.use("/*", requestLogger);
 
-// Routes
+// 路由
 app.route("/api/health", health);
 app.route("/api/documents", documents);
 app.route("/api/chat", chat);
@@ -30,7 +30,7 @@ app.route("/api/config", config);
 app.route("/api/logs", logs);
 app.route("/api/eval", evalRoutes);
 
-// Knowledge bases CRUD
+// 知识库增删改查
 app.get("/api/knowledge-bases", async (c) => {
   const bases = await prisma.knowledgeBase.findMany({
     orderBy: { createdAt: "desc" },
@@ -80,7 +80,7 @@ app.delete("/api/knowledge-bases/:id", async (c) => {
   return c.json({ success: true });
 });
 
-// Start server
+// 启动服务器
 const port = parseInt(process.env.PORT || "4000", 10);
 
 logger.info({ port }, `Doc Pilot Server running on http://localhost:${port}`);

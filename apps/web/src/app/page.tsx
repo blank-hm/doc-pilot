@@ -25,14 +25,14 @@ const VIEW_META: Record<AppView, { title: string; description: string }> = {
 
 export default function Home() {
   const [activeView, setActiveView] = useState<AppView>("chat");
-  // Avoid SSR/client hydration mismatch from the persisted chat store
+  // 避免因持久化的 chat store 导致 SSR/客户端 hydration 不一致
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
   const { currentKnowledgeBase } = useChatStore();
   const { setKbCreateOpen } = useUiStore();
 
-  // Global keyboard shortcuts
+  // 全局键盘快捷键
   useHotkeys();
 
   if (!mounted) {
@@ -47,17 +47,17 @@ export default function Home() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Icon rail: primary navigation */}
+      {/* 图标导航栏：主导航 */}
       <NavRail activeView={activeView} onViewChange={setActiveView} />
 
-      {/* Secondary sidebar: conversations (chat view only) */}
+      {/* 次级侧边栏：对话列表（仅对话视图） */}
       {activeView === "chat" && currentKnowledgeBase && (
         <aside className="w-72 flex-shrink-0 border-r bg-card">
           <ConversationList knowledgeBaseId={currentKnowledgeBase.id} />
         </aside>
       )}
 
-      {/* Main column */}
+      {/* 主内容列 */}
       <div className="flex min-w-0 flex-1 flex-col">
         <Header title={meta.title} description={meta.description} />
 
@@ -87,7 +87,7 @@ export default function Home() {
         </main>
       </div>
 
-      {/* Logs & observability drawer */}
+      {/* 日志与可观测性抽屉 */}
       <LogsDrawer />
     </div>
   );

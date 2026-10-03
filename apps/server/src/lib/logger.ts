@@ -5,7 +5,7 @@ const isDev = process.env.NODE_ENV !== "production";
 const level = process.env.LOG_LEVEL || (isDev ? "debug" : "info");
 
 export interface LogEntry {
-  /** Stable monotonically increasing id, unique within the process lifetime. */
+  /** 稳定单调递增的 id，在进程生命周期内唯一。 */
   id: number;
   time: string;
   level: string;
@@ -34,7 +34,7 @@ const IGNORED_KEYS = new Set([
 ]);
 
 /**
- * In-memory ring buffer stream so recent logs can be queried via /api/logs
+ * 内存环形缓冲区流，使近期日志可通过 /api/logs 查询
  */
 class MemoryLogStream implements pino.DestinationStream {
   private buffer: LogEntry[] = [];
@@ -58,7 +58,7 @@ class MemoryLogStream implements pino.DestinationStream {
         this.buffer.shift();
       }
     } catch {
-      // ignore malformed lines
+      // 忽略格式错误的行
     }
   }
 

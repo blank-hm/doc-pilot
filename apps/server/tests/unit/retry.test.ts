@@ -52,7 +52,7 @@ describe("withRetry", () => {
   it("throws after exhausting maxRetries", async () => {
     const fn = vi.fn().mockRejectedValue(statusError(503));
     await expect(withRetry(fn, { ...fast, maxRetries: 2 })).rejects.toThrow();
-    // 1 initial attempt + 2 retries
+    // 1 次初始尝试 + 2 次重试
     expect(fn).toHaveBeenCalledTimes(3);
   });
 });

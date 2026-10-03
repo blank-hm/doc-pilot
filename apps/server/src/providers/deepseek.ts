@@ -3,7 +3,7 @@ import type { LLMProvider } from "./types.ts";
 import { withRetry } from "../lib/retry.js";
 
 /**
- * DeepSeek provider implementation
+ * DeepSeek provider 实现
  */
 export class DeepSeekProvider implements LLMProvider {
   readonly name = "deepseek";
@@ -19,11 +19,11 @@ export class DeepSeekProvider implements LLMProvider {
     this.client = new OpenAI({
       apiKey: process.env.DEEPSEEK_API_KEY,
       baseURL: process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com",
-      // Retries are handled explicitly by withRetry() for consistent logging/control
+      // 重试由 withRetry() 显式处理，以保证日志/控制的一致性
       maxRetries: 0,
     });
 
-    // Use separate embedding config when available (e.g. DashScope for text-embedding-v3)
+    // 可用时使用独立的 embedding 配置（例如 text-embedding-v3 走 DashScope）
     const embeddingBaseURL = process.env.EMBEDDING_BASE_URL || process.env.DEEPSEEK_BASE_URL || "https://api.deepseek.com";
     const embeddingApiKey = process.env.EMBEDDING_API_KEY || process.env.DEEPSEEK_API_KEY;
     this.embeddingClient = new OpenAI({

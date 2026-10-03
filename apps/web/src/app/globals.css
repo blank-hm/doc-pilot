@@ -57,7 +57,7 @@
     @apply bg-background text-foreground antialiased;
   }
 
-  /* Slim, unobtrusive scrollbars across the app */
+  /* 全应用统一的纤细、低调滚动条 */
   * {
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--border)) transparent;

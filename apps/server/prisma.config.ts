@@ -1,9 +1,9 @@
 import path from "node:path";
 import { defineConfig, env } from "prisma/config";
 
-// Prisma 7 no longer reads the connection URL from schema.prisma, and it does
-// not auto-load .env. The package scripts wrap the CLI with
-// `dotenv -e ../../.env`, so DATABASE_URL is present in process.env here.
+// Prisma 7 不再从 schema.prisma 读取连接 URL，也不会自动加载 .env。
+// package 中的脚本用 `dotenv -e ../../.env` 包裹 CLI，
+// 因此这里 process.env 中已存在 DATABASE_URL。
 export default defineConfig({
   schema: path.join(import.meta.dirname, "prisma", "schema.prisma"),
   datasource: {

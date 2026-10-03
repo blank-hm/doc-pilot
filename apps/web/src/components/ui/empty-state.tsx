@@ -11,7 +11,7 @@ interface EmptyStateProps {
   className?: string;
 }
 
-/** Unified empty / placeholder state used across views. */
+/** 各视图通用的空状态/占位状态。 */
 export function EmptyState({
   icon: Icon,
   title,

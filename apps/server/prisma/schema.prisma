@@ -55,7 +55,7 @@ model DocumentChunk {
 model Conversation {
   id              String   @id @default(uuid())
   knowledgeBaseId String   @map("knowledge_base_id")
-  title           String   @default("New Chat")
+  title           String   @default("新对话")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
 

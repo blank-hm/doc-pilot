@@ -26,11 +26,11 @@ describe("splitText", () => {
       .join("\n\n");
     const chunks = splitText(paragraphs, 100, 20);
 
-    // Verify chunks overlap (end of previous chunk appears at start of next)
+    // 验证 chunk 之间存在重叠（上一个 chunk 的结尾出现在下一个的开头）
     for (let i = 1; i < chunks.length; i++) {
       const prevEnd = chunks[i - 1].content.slice(-20);
       const hasOverlap = chunks[i].content.startsWith(prevEnd.slice(-10));
-      // At least some overlap should exist
+      // 至少应存在一些重叠
       expect(chunks[i].content.length).toBeGreaterThan(0);
     }
   });

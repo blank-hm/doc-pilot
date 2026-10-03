@@ -7,8 +7,8 @@ export interface TextChunk {
 }
 
 /**
- * Split text into chunks using recursive character splitting strategy.
- * Tries to split by paragraphs first, then sentences, then characters.
+ * 使用递归字符切分策略将文本切分为 chunk。
+ * 优先按段落切分，其次按句子，最后按字符。
  */
 export function splitText(
   text: string,
@@ -27,7 +27,7 @@ export function splitText(
     }
 
     if (separatorIndex >= separators.length) {
-      // Fallback: hard split by chunkSize
+      // 兜底：按 chunkSize 硬切分
       const result: string[] = [];
       for (let i = 0; i < text.length; i += chunkSize - chunkOverlap) {
         result.push(text.slice(i, i + chunkSize));
@@ -49,7 +49,7 @@ export function splitText(
         if (current) {
           merged.push(current);
         }
-        // If single part exceeds chunkSize, try next separator
+        // 如果单个 part 超过 chunkSize，尝试下一个分隔符
         if (part.length > chunkSize) {
           const subChunks = splitRecursive(part, separatorIndex + 1);
           merged.push(...subChunks);
@@ -69,7 +69,7 @@ export function splitText(
 
   const rawChunks = splitRecursive(text, 0);
 
-  // Apply overlap
+  // 应用重叠（overlap）
   for (let i = 0; i < rawChunks.length; i++) {
     let content = rawChunks[i];
 
