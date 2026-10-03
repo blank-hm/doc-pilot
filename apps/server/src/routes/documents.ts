@@ -2,7 +2,11 @@ import { Hono } from "hono";
 import { prisma } from "../db/client.js";
 import { processDocument } from "../services/documentProcessor.js";
 import { createChildLogger } from "../lib/logger.js";
-import type { Document } from "@doc-pilot/shared";
+import {
+  SUPPORTED_FILE_TYPES,
+  MAX_FILE_SIZE,
+  type Document,
+} from "@doc-pilot/shared";
 
 const log = createChildLogger("documents-route");
 
@@ -42,6 +46,25 @@ documents.post("/upload", async (c) => {
 
   if (!file || !knowledgeBaseId) {
     return c.json({ success: false, error: "file and knowledgeBaseId are required" }, 400);
+  }
+
+  // 校验文件类型：仅允许 PDF / Markdown / 纯文本（与 parseDocument 支持范围一致）
+  if (!(SUPPORTED_FILE_TYPES as readonly string[]).includes(file.type)) {
+    return c.json(
+      { success: false, error: `Unsupported file type: ${file.type || "unknown"}` },
+      415
+    );
+  }
+
+  // 校验文件大小：超过上限直接拒绝，避免大文件读入内存造成 OOM
+  if (file.size > MAX_FILE_SIZE) {
+    return c.json(
+      {
+        success: false,
+        error: `File too large: ${file.size} bytes (max ${MAX_FILE_SIZE} bytes)`,
+      },
+      413
+    );
   }
 
   // 创建文档记录
