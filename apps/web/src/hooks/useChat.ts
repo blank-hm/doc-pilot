@@ -3,7 +3,7 @@
 import { useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useChatStore } from "@/stores/chatStore";
-import { apiClient } from "@/lib/api-client";
+import { apiClient, SERVER_URL } from "@/lib/api-client";
 import { toast } from "@/stores/toastStore";
 
 export function useChat() {
@@ -46,9 +46,8 @@ export function useChat() {
       setStreamingSources([]);
 
       try {
-        const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
         const res = await fetch(
-          `${serverUrl}/api/chat/conversations/${currentConversation.id}/messages`,
+          `${SERVER_URL}/api/chat/conversations/${currentConversation.id}/messages`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -190,7 +189,7 @@ export function useChat() {
       try {
         const res = await apiClient.getMessages(conversationId);
         if (res.success) {
-          setMessages(res.data as any);
+          setMessages(res.data);
         }
       } catch (error) {
         console.error("Failed to load messages:", error);

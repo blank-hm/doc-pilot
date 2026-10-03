@@ -11,6 +11,7 @@
     "db:push": "dotenv -e ../../.env -- prisma db push",
     "db:studio": "dotenv -e ../../.env -- prisma studio",
     "db:index": "dotenv -e ../../.env -- tsx src/scripts/createVectorIndex.ts",
+    "db:index:trgm": "dotenv -e ../../.env -- tsx src/scripts/createTrgmIndex.ts",
     "lint": "tsc --noEmit",
     "test": "vitest run"
   },

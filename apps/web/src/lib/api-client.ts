@@ -1,4 +1,4 @@
-import type { ApiResponse, ProviderConfig } from "@doc-pilot/shared";
+import type { ApiResponse, ProviderConfig, Message } from "@doc-pilot/shared";
 
 export interface LogEntry {
   id: number;
@@ -119,6 +119,12 @@ export interface DocumentChunksResponse {
 
 const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
 
+/**
+ * 后端服务基地址。供需要绕过通用 request 包装的场景（如 SSE 流式请求）
+ * 复用，以统一 serverUrl 来源，避免各处重复读取环境变量。
+ */
+export { SERVER_URL };
+
 async function request<T>(
   path: string,
   options?: RequestInit
@@ -180,7 +186,7 @@ export const apiClient = {
 
   // 消息
   getMessages: (conversationId: string) =>
-    request(`/api/chat/conversations/${conversationId}/messages`),
+    request<Message[]>(`/api/chat/conversations/${conversationId}/messages`),
 
   // 配置
   getProviderConfig: () => request<ProviderConfig>("/api/config/provider"),
