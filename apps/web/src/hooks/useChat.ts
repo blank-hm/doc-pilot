@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useChatStore } from "@/stores/chatStore";
 import { apiClient } from "@/lib/api-client";
 import { toast } from "@/stores/toastStore";
@@ -21,6 +22,7 @@ export function useChat() {
   } = useChatStore();
 
   const abortRef = useRef<AbortController | null>(null);
+  const queryClient = useQueryClient();
 
   const sendMessage = useCallback(
     async (content: string) => {
@@ -78,7 +80,13 @@ export function useChat() {
               const data = line.slice(5).trim();
 
               if (currentEvent === "token") {
-                appendStreamingContent(data);
+                // Tokens are JSON-encoded on the server so whitespace and
+                // newlines survive transport; fall back to the raw value.
+                try {
+                  appendStreamingContent(JSON.parse(data));
+                } catch {
+                  appendStreamingContent(data);
+                }
               } else if (currentEvent === "sources") {
                 try {
                   const sources = JSON.parse(data);
@@ -98,6 +106,19 @@ export function useChat() {
                     tokenUsage: null,
                     createdAt: new Date().toISOString(),
                   });
+                } catch {}
+              } else if (currentEvent === "title") {
+                // Server generated a title for this conversation: update the
+                // active conversation and refresh the sidebar list in place.
+                try {
+                  const { title } = JSON.parse(data);
+                  const conv = useChatStore.getState().currentConversation;
+                  if (title && conv) {
+                    useChatStore.getState().setCurrentConversation({ ...conv, title });
+                    queryClient.invalidateQueries({
+                      queryKey: ["conversations", conv.knowledgeBaseId],
+                    });
+                  }
                 } catch {}
               } else if (currentEvent === "error") {
                 console.error("Stream error:", data);
@@ -160,6 +181,7 @@ export function useChat() {
       setStreamingContent,
       setStreamingSources,
       appendStreamingContent,
+      queryClient,
     ]
   );
 

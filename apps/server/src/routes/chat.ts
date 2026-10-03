@@ -145,29 +145,32 @@ chat.post("/conversations/:id/messages", async (c) => {
             data: JSON.stringify({ messageId: assistantMsg.id }),
           });
 
-          // Auto-generate title for first exchange
+          // Auto-generate title for the first exchange and push it to the client
           const msgCount = await prisma.message.count({
             where: { conversationId, role: { in: ["user", "assistant"] } },
           });
           if (msgCount === 2) {
-            generateConversationTitle(conversationId).then((title) =>
-              prisma.conversation.update({
-                where: { id: conversationId },
-                data: { title },
-              })
-            );
+            const title = await generateConversationTitle(conversationId);
+            await prisma.conversation.update({
+              where: { id: conversationId },
+              data: { title },
+            });
+            await stream.writeSSE({
+              event: "title",
+              data: JSON.stringify({ title }),
+            });
           }
 
           break;
         }
 
-        // value is a content token
+        // value is a content token; JSON-encode so whitespace/newlines survive SSE
         const token = value as string;
         fullContent += token;
 
         await stream.writeSSE({
           event: "token",
-          data: token,
+          data: JSON.stringify(token),
         });
       }
     } catch (error) {
@@ -203,6 +206,28 @@ chat.post("/conversations/:id/messages", async (c) => {
           content,
         }),
       });
+
+      // Still give the conversation a title when the very first reply failed,
+      // so it never stays stuck on the "New Chat" placeholder.
+      try {
+        const assistantCount = await prisma.message.count({
+          where: { conversationId, role: "assistant" },
+        });
+        const conv = await prisma.conversation.findUnique({ where: { id: conversationId } });
+        if (assistantCount === 0 && conv && conv.title === "New Chat") {
+          const title = await generateConversationTitle(conversationId);
+          await prisma.conversation.update({
+            where: { id: conversationId },
+            data: { title },
+          });
+          await stream.writeSSE({
+            event: "title",
+            data: JSON.stringify({ title }),
+          });
+        }
+      } catch (titleErr) {
+        log.warn({ err: titleErr, conversationId }, "fallback title generation failed");
+      }
     }
   });
 });

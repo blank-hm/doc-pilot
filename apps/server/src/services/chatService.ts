@@ -193,7 +193,13 @@ export async function* streamChat(
 }
 
 /**
- * Generate a title for a conversation based on the first message
+ * Generate a title for a conversation.
+ *
+ * Uses the first user turn (and the assistant reply when available) to ask the
+ * model for a short title. It never falls back to the "New Chat" placeholder
+ * once the user has said something: if there are no messages yet, or the model
+ * call fails/returns empty, a title is derived from the first message content
+ * so every conversation gets a meaningful title.
  */
 export async function generateConversationTitle(
   conversationId: string
@@ -207,7 +213,13 @@ export async function generateConversationTitle(
     take: 2,
   });
 
-  if (messages.length < 2) return "New Chat";
+  // Fallback derived from the first available content, so we never surface the
+  // "New Chat" placeholder once the user has actually said something.
+  const fallback = messages.length
+    ? messages[0].content.replace(/\s+/g, " ").trim().slice(0, 20) || "New Chat"
+    : "New Chat";
+
+  if (messages.length === 0) return fallback;
 
   const provider = providerManager.getProvider();
   const promptMessages: OpenAI.ChatCompletionMessageParam[] = [
@@ -216,26 +228,53 @@ export async function generateConversationTitle(
       content: "请根据以下对话内容生成一个简短的标题（不超过20个字）。只返回标题，不要其他内容。",
     },
     { role: "user", content: messages[0].content },
-    { role: "assistant", content: messages[1].content.slice(0, 200) },
   ];
+  if (messages[1]) {
+    promptMessages.push({ role: "assistant", content: messages[1].content.slice(0, 200) });
+  }
 
+  const promptText = promptMessages
+    .map((m) => (typeof m.content === "string" ? m.content : ""))
+    .join("\n");
   const start = Date.now();
-  const title = await provider.createChatCompletion({
-    messages: promptMessages,
-    maxTokens: 50,
-  });
 
-  recordLlmCall({
-    provider: provider.name,
-    model: provider.chatModel,
-    operation: "title",
-    latencyMs: Date.now() - start,
-    conversationId,
-    promptText: promptMessages.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n"),
-    completionText: title,
-    status: "success",
-  });
+  try {
+    const raw = await provider.createChatCompletion({
+      messages: promptMessages,
+      maxTokens: 50,
+    });
+    // Strip wrapping quotes/brackets the model sometimes adds and clamp length.
+    const title = raw
+      .replace(/^["'「『【\[]+|["'」』】\]]+$/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 30);
 
-  titleLog.info({ title }, "conversation title generated");
-  return title;
+    recordLlmCall({
+      provider: provider.name,
+      model: provider.chatModel,
+      operation: "title",
+      latencyMs: Date.now() - start,
+      conversationId,
+      promptText,
+      completionText: title,
+      status: "success",
+    });
+
+    titleLog.info({ title }, "conversation title generated");
+    return title || fallback;
+  } catch (err) {
+    recordLlmCall({
+      provider: provider.name,
+      model: provider.chatModel,
+      operation: "title",
+      latencyMs: Date.now() - start,
+      conversationId,
+      promptText,
+      status: "error",
+      error: err instanceof Error ? err.message : String(err),
+    });
+    titleLog.warn({ err }, "title generation failed, using fallback title");
+    return fallback;
+  }
 }
