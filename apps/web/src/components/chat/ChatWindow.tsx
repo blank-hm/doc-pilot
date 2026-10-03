@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useChat } from "@/hooks/useChat";
 import { useChatStore } from "@/stores/chatStore";
 import { MessageBubble } from "./MessageBubble";
 import { StreamingText } from "./StreamingText";
 import { MessageInput } from "./MessageInput";
+import { ExportButton } from "./ExportButton";
 import { Button } from "@/components/ui/button";
 import { Loader2, MessagesSquare } from "lucide-react";
 
@@ -63,6 +64,16 @@ export function ChatWindow() {
 
   return (
     <div className="flex h-full min-w-0 flex-col">
+      {/* Toolbar */}
+      {messages.length > 0 && (
+        <div className="flex items-center justify-end border-b px-4 py-1.5">
+          <ExportButton
+            messages={messages}
+            conversationTitle={currentConversation.title}
+          />
+        </div>
+      )}
+
       {/* Messages */}
       <div className="flex-1 overflow-y-auto">
         <div className="w-full space-y-6 px-6 py-6">
@@ -108,7 +119,7 @@ export function ChatWindow() {
           {isStreaming && !streamingContent && (
             <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin text-primary" />
-              <span>正在检索知识库并思考...</span>
+              <StreamingStage />
             </div>
           )}
 
@@ -120,4 +131,24 @@ export function ChatWindow() {
       <MessageInput onSend={sendMessage} disabled={isStreaming} />
     </div>
   );
+}
+
+/** Animated stage indicator shown while waiting for the first token. */
+function StreamingStage() {
+  const [stage, setStage] = useState(0);
+
+  const stages = [
+    "正在检索知识库...",
+    "正在分析相关片段...",
+    "正在生成回答...",
+  ];
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setStage((s) => Math.min(s + 1, stages.length - 1));
+    }, 1500);
+    return () => clearInterval(timer);
+  }, []);
+
+  return <span>{stages[stage]}</span>;
 }

@@ -40,6 +40,10 @@ export interface LlmCallTrace {
   conversationId?: string;
   error?: string;
   meta?: Record<string, unknown>;
+  /** Truncated prompt text for debugging (max 2000 chars). */
+  promptText?: string;
+  /** Truncated completion text for debugging (max 1000 chars). */
+  completionText?: string;
 }
 
 export interface LlmCallInput {
@@ -157,6 +161,8 @@ class TraceBuffer {
       ...(input.conversationId ? { conversationId: input.conversationId } : {}),
       ...(input.error ? { error: input.error } : {}),
       ...(input.meta ? { meta: input.meta } : {}),
+      ...(input.promptText ? { promptText: input.promptText.slice(0, 2000) } : {}),
+      ...(input.completionText ? { completionText: input.completionText.slice(0, 1000) } : {}),
     };
 
     this.buf.push(trace);

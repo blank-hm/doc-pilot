@@ -64,6 +64,8 @@ export interface Message {
   content: string;
   sources: MessageSource[] | null;
   tokenUsage: number | null;
+  feedback?: "positive" | "negative" | null;
+  feedbackReason?: string | null;
   createdAt: string;
 }
 

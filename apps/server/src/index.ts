@@ -7,6 +7,7 @@ import documents from "./routes/documents.js";
 import chat from "./routes/chat.js";
 import config from "./routes/config.js";
 import logs from "./routes/logs.js";
+import evalRoutes from "./routes/eval.js";
 import { prisma } from "./db/client.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { setupErrorHandler } from "./middleware/error-handler.js";
@@ -27,6 +28,7 @@ app.route("/api/documents", documents);
 app.route("/api/chat", chat);
 app.route("/api/config", config);
 app.route("/api/logs", logs);
+app.route("/api/eval", evalRoutes);
 
 // Knowledge bases CRUD
 app.get("/api/knowledge-bases", async (c) => {

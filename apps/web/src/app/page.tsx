@@ -3,15 +3,18 @@
 import { useState, useEffect } from "react";
 import { useChatStore } from "@/stores/chatStore";
 import { useUiStore } from "@/stores/uiStore";
+import { useHotkeys } from "@/hooks/useHotkeys";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 import { ConversationList } from "@/components/layout/Sidebar";
 import { DocumentList } from "@/components/knowledge/DocumentList";
 import { Header } from "@/components/layout/Header";
 import { NavRail, type AppView } from "@/components/layout/NavRail";
 import { LogsDrawer } from "@/components/layout/LogsDrawer";
+import { RetrievalDashboard } from "@/components/eval/RetrievalDashboard";
+import { ChunkInspector } from "@/components/chunks/ChunkInspector";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
-import { Loader2, Database, Layers, BarChart3 } from "lucide-react";
+import { Loader2, Database } from "lucide-react";
 
 const VIEW_META: Record<AppView, { title: string; description: string }> = {
   chat: { title: "智能对话", description: "基于知识库内容的 RAG 问答" },
@@ -28,6 +31,9 @@ export default function Home() {
 
   const { currentKnowledgeBase } = useChatStore();
   const { setKbCreateOpen } = useUiStore();
+
+  // Global keyboard shortcuts
+  useHotkeys();
 
   if (!mounted) {
     return (
@@ -74,23 +80,9 @@ export default function Home() {
           ) : activeView === "documents" ? (
             <DocumentList knowledgeBaseId={currentKnowledgeBase.id} />
           ) : activeView === "chunks" ? (
-            <div className="flex h-full items-center justify-center">
-              <EmptyState
-                icon={Layers}
-                badge="即将上线"
-                title="文档分块列表"
-                description="查看知识库中每个文档的切分结果、token 分布与向量索引状态，功能开发中。"
-              />
-            </div>
+            <ChunkInspector knowledgeBaseId={currentKnowledgeBase.id} />
           ) : (
-            <div className="flex h-full items-center justify-center">
-              <EmptyState
-                icon={BarChart3}
-                badge="即将上线"
-                title="检索评审看板"
-                description="评审检索命中质量、重排得分与问答反馈数据，功能开发中。"
-              />
-            </div>
+            <RetrievalDashboard knowledgeBaseId={currentKnowledgeBase.id} />
           )}
         </main>
       </div>

@@ -1,10 +1,12 @@
 "use client";
 
+import { useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useChatStore } from "@/stores/chatStore";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -12,7 +14,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { MessageSquare, SquarePen, Trash2 } from "lucide-react";
+import { MessageSquare, SquarePen, Trash2, Search } from "lucide-react";
 import type { Conversation } from "@doc-pilot/shared";
 
 interface ConversationListProps {
@@ -23,6 +25,7 @@ interface ConversationListProps {
 export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
   const queryClient = useQueryClient();
   const { currentConversation, setCurrentConversation } = useChatStore();
+  const [search, setSearch] = useState("");
 
   const { data: conversations, isLoading } = useQuery({
     queryKey: ["conversations", knowledgeBaseId],
@@ -31,6 +34,13 @@ export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
       return res.data as Conversation[];
     },
   });
+
+  const filtered = useMemo(() => {
+    if (!conversations) return [];
+    if (!search.trim()) return conversations;
+    const q = search.toLowerCase();
+    return conversations.filter((c) => c.title.toLowerCase().includes(q));
+  }, [conversations, search]);
 
   const handleCreate = async () => {
     const res = await apiClient.createConversation(knowledgeBaseId);
@@ -54,11 +64,23 @@ export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
 
   return (
     <div className="flex h-full min-w-0 flex-col">
-      <div className="p-3 pb-2">
+      <div className="space-y-2 p-3 pb-2">
         <Button variant="outline" className="w-full gap-2" onClick={handleCreate}>
           <SquarePen />
           新建对话
+          <kbd className="ml-auto hidden rounded border bg-muted px-1.5 text-[10px] font-normal text-muted-foreground sm:inline-block">
+            ⌘N
+          </kbd>
         </Button>
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="搜索对话..."
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
       </div>
 
       <ScrollArea className="flex-1 px-3 pb-3">
@@ -68,32 +90,39 @@ export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-2/3" />
           </div>
-        ) : conversations && conversations.length > 0 ? (
+        ) : filtered && filtered.length > 0 ? (
           <div className="space-y-0.5">
-            {conversations.map((conv) => {
+            {filtered.map((conv) => {
               const active = currentConversation?.id === conv.id;
               return (
                 <div key={conv.id} className="group relative">
-                  <Button
-                    variant="ghost"
-                    className={cn(
-                      "h-9 w-full justify-start gap-2 px-2.5 pr-9 font-normal",
-                      active
-                        ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
-                        : "text-foreground/80 hover:text-foreground"
-                    )}
-                    onClick={() => setCurrentConversation(conv)}
-                  >
-                    <MessageSquare
-                      className={cn(
-                        "h-4 w-4 shrink-0",
-                        active ? "text-primary" : "text-muted-foreground"
-                      )}
-                    />
-                    <span className="min-w-0 flex-1 truncate text-left">
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        className={cn(
+                          "h-9 w-full justify-start gap-2 px-2.5 pr-9 font-normal",
+                          active
+                            ? "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary"
+                            : "text-foreground/80 hover:text-foreground"
+                        )}
+                        onClick={() => setCurrentConversation(conv)}
+                      >
+                        <MessageSquare
+                          className={cn(
+                            "h-4 w-4 shrink-0",
+                            active ? "text-primary" : "text-muted-foreground"
+                          )}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-left">
+                          {conv.title}
+                        </span>
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-xs break-words">
                       {conv.title}
-                    </span>
-                  </Button>
+                    </TooltipContent>
+                  </Tooltip>
                   <div className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100">
                     <Tooltip>
                       <TooltipTrigger asChild>

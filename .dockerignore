@@ -1,0 +1,14 @@
+node_modules
+.next
+.turbo
+dist
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.git
+tests
+docs
+*.md
+!README.md

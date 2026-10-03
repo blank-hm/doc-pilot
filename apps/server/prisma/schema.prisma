@@ -72,6 +72,8 @@ model Message {
   content        String
   sources        Json?
   tokenUsage     Int?     @map("token_usage")
+  feedback       String?  @db.VarChar(20)
+  feedbackReason String?  @map("feedback_reason") @db.VarChar(100)
   createdAt      DateTime @default(now()) @map("created_at")
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)

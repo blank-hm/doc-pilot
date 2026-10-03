@@ -24,6 +24,8 @@ export interface LlmCall {
   conversationId?: string;
   error?: string;
   meta?: Record<string, unknown>;
+  promptText?: string;
+  completionText?: string;
 }
 
 export interface LlmStats {
@@ -33,6 +35,86 @@ export interface LlmStats {
   totalTokens: number;
   totalCostUsd: number;
   avgLatencyMs: number;
+}
+
+// --- Retrieval Evaluation Types ---
+export interface EvalChunkResult {
+  chunkId: string;
+  documentId: string;
+  documentName: string;
+  content: string;
+  chunkIndex: number;
+  vectorScore: number;
+  vectorRank: number | null;
+  keywordMatches: number;
+  keywordRank: number | null;
+  rrfScore: number;
+  coverage: number;
+  finalScore: number;
+  finalRank: number;
+}
+
+export interface EvalStrategyResult {
+  strategy: "vector" | "keyword" | "hybrid";
+  chunks: EvalChunkResult[];
+  totalCandidates: number;
+}
+
+export interface EvalRetrievalResponse {
+  query: string;
+  terms: string[];
+  termsCount: number;
+  knowledgeBaseId: string;
+  topK: number;
+  strategy?: string;
+  latencyMs: number;
+  config: { rrfK: number; coverageBonus: number; candidateK: number };
+  stats: {
+    vectorCandidates: number;
+    keywordCandidates: number;
+    totalCandidates: number;
+    overlapCount: number;
+  };
+  chunks?: EvalChunkResult[];
+  strategies?: EvalStrategyResult[];
+}
+
+// --- Document Chunks Types ---
+export interface ChunkDetail {
+  id: string;
+  chunkIndex: number;
+  content: string;
+  charCount: number;
+  tokenEstimate: number;
+  hasEmbedding: boolean;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ChunkStats {
+  totalChunks: number;
+  totalChars: number;
+  avgChars: number;
+  maxChars: number;
+  minChars: number;
+  totalTokens: number;
+  avgTokens: number;
+  embeddedCount: number;
+  embeddingCoverage: number;
+  distribution: { range: string; count: number }[];
+}
+
+export interface DocumentChunksResponse {
+  document: {
+    id: string;
+    filename: string;
+    fileType: string;
+    fileSize: number;
+    status: string;
+    chunkCount: number;
+  };
+  chunks: ChunkDetail[];
+  stats: ChunkStats;
 }
 
 const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000";
@@ -117,5 +199,39 @@ export const apiClient = {
   getLlmCalls: (limit = 100) =>
     request<{ calls: LlmCall[]; stats: LlmStats }>(
       `/api/logs/llm-calls?limit=${limit}`
+    ),
+
+  // Retrieval evaluation
+  evalRetrieval: (params: {
+    query: string;
+    knowledgeBaseId: string;
+    topK?: number;
+    strategy?: "vector" | "keyword" | "hybrid" | "compare";
+  }) => {
+    const searchParams = new URLSearchParams({
+      query: params.query,
+      knowledgeBaseId: params.knowledgeBaseId,
+      topK: String(params.topK ?? 5),
+      strategy: params.strategy ?? "compare",
+    });
+    return request<EvalRetrievalResponse>(
+      `/api/eval/retrieval?${searchParams.toString()}`
+    );
+  },
+
+  // Document chunks
+  getDocumentChunks: (documentId: string) =>
+    request<DocumentChunksResponse>(`/api/documents/${documentId}/chunks`),
+
+  // Message feedback
+  submitFeedback: (messageId: string, feedback: "positive" | "negative" | null, reason?: string) =>
+    request(`/api/chat/messages/${messageId}/feedback`, {
+      method: "PATCH",
+      body: JSON.stringify({ feedback, reason }),
+    }),
+
+  getFeedbackStats: (knowledgeBaseId: string) =>
+    request<{ total: number; positive: number; negative: number; noFeedback: number; satisfactionRate: number; reasonBreakdown: Record<string, number> }>(
+      `/api/chat/feedback/stats?knowledgeBaseId=${knowledgeBaseId}`
     ),
 };

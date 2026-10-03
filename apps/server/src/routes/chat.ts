@@ -78,6 +78,8 @@ chat.get("/conversations/:id/messages", async (c) => {
     content: msg.content,
     sources: msg.sources as Message["sources"],
     tokenUsage: msg.tokenUsage,
+    feedback: msg.feedback as Message["feedback"],
+    feedbackReason: msg.feedbackReason,
     createdAt: msg.createdAt.toISOString(),
   }));
 
@@ -229,6 +231,86 @@ chat.post("/conversations/:id/messages", async (c) => {
         log.warn({ err: titleErr, conversationId }, "fallback title generation failed");
       }
     }
+  });
+});
+
+// Submit feedback for a message
+chat.patch("/messages/:id/feedback", async (c) => {
+  const messageId = c.req.param("id");
+  const { feedback, reason } = await c.req.json<{
+    feedback: "positive" | "negative" | null;
+    reason?: string;
+  }>();
+
+  if (feedback !== null && feedback !== "positive" && feedback !== "negative") {
+    return c.json({ success: false, error: "feedback must be 'positive', 'negative', or null" }, 400);
+  }
+
+  const message = await prisma.message.findUnique({ where: { id: messageId } });
+  if (!message) {
+    return c.json({ success: false, error: "Message not found" }, 404);
+  }
+
+  const updated = await prisma.message.update({
+    where: { id: messageId },
+    data: {
+      feedback: feedback,
+      feedbackReason: reason || null,
+    },
+  });
+
+  log.info({ messageId, feedback, reason }, "message feedback updated");
+
+  return c.json({
+    success: true,
+    data: {
+      id: updated.id,
+      feedback: updated.feedback,
+      feedbackReason: updated.feedbackReason,
+    },
+  });
+});
+
+// Get feedback stats for a knowledge base
+chat.get("/feedback/stats", async (c) => {
+  const knowledgeBaseId = c.req.query("knowledgeBaseId");
+  if (!knowledgeBaseId) {
+    return c.json({ success: false, error: "knowledgeBaseId is required" }, 400);
+  }
+
+  const [positive, negative, total] = await Promise.all([
+    prisma.message.count({
+      where: { conversation: { knowledgeBaseId }, feedback: "positive" },
+    }),
+    prisma.message.count({
+      where: { conversation: { knowledgeBaseId }, feedback: "negative" },
+    }),
+    prisma.message.count({
+      where: { conversation: { knowledgeBaseId }, role: "assistant" },
+    }),
+  ]);
+
+  // Get negative feedback reasons breakdown
+  const negativeMessages = await prisma.message.findMany({
+    where: { conversation: { knowledgeBaseId }, feedback: "negative" },
+    select: { feedbackReason: true },
+  });
+  const reasonCounts: Record<string, number> = {};
+  for (const msg of negativeMessages) {
+    const r = msg.feedbackReason || "未说明";
+    reasonCounts[r] = (reasonCounts[r] || 0) + 1;
+  }
+
+  return c.json({
+    success: true,
+    data: {
+      total,
+      positive,
+      negative,
+      noFeedback: total - positive - negative,
+      satisfactionRate: total > 0 ? positive / (positive + negative || 1) : 0,
+      reasonBreakdown: reasonCounts,
+    },
   });
 });
 

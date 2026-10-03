@@ -29,6 +29,10 @@ import {
   Clock,
   Hash,
   Cpu,
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  MessageSquare,
 } from "lucide-react";
 
 const LEVEL_STYLES: Record<string, string> = {
@@ -414,75 +418,227 @@ function LlmPanel({
           <Empty text="暂无模型调用记录，发起一次对话后即可查看" />
         ) : (
           calls.map((call) => (
-            <div
-              key={call.id}
-              className="min-w-0 rounded-lg border bg-card px-3 py-2 shadow-sm transition-colors hover:border-primary/30"
-            >
-              {/* Meta row: operation + provider/model ... time */}
-              <div className="flex min-w-0 items-center gap-2">
-                <Badge
-                  variant="outline"
-                  className={cn(
-                    "shrink-0 px-1.5 text-[10px] leading-none",
-                    OPERATION_STYLES[call.operation] ??
-                      "text-muted-foreground bg-muted border-transparent"
-                  )}
-                >
-                  {OPERATION_LABELS[call.operation] ?? call.operation}
-                </Badge>
-                <span className="flex min-w-0 items-center gap-1 truncate text-[11px] text-muted-foreground">
-                  <Cpu className="h-3 w-3 shrink-0" />
-                  {call.provider} · {call.model}
-                </span>
-                {call.status === "error" && (
-                  <Badge
-                    variant="outline"
-                    className="shrink-0 border-red-500/20 bg-red-500/10 px-1.5 text-[10px] leading-none text-red-600"
-                  >
-                    失败
-                  </Badge>
-                )}
-                <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
-                  {formatTime(call.ts)}
-                </span>
-              </div>
-
-              {/* Metrics row */}
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3 w-3" />
-                  {formatLatency(call.latencyMs)}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Hash className="h-3 w-3" />
-                  {call.totalTokens.toLocaleString()} tok
-                  <span className="text-muted-foreground/60">
-                    ({call.promptTokens}↑ / {call.completionTokens}↓)
-                  </span>
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <Coins className="h-3 w-3" />
-                  {formatCost(call.estimatedCostUsd)}
-                </span>
-              </div>
-
-              {/* Error detail */}
-              {call.status === "error" && call.error && (
-                <p className="mt-1.5 min-w-0 break-words text-[11px] text-destructive">
-                  {call.error}
-                </p>
-              )}
-
-              {/* Meta (e.g. retrieval diagnostics) */}
-              {call.meta && Object.keys(call.meta).length > 0 && (
-                <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 px-2 py-1 font-mono text-[10px] leading-relaxed text-muted-foreground">
-                  {JSON.stringify(call.meta, null, 2)}
-                </pre>
-              )}
-            </div>
+            <LlmCallCard key={call.id} call={call} />
           ))
         )}
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* LLM Call Card with expandable prompt detail                          */
+/* ------------------------------------------------------------------ */
+
+function LlmCallCard({ call }: { call: LlmCall }) {
+  const [expanded, setExpanded] = useState(false);
+  const hasDetail = call.promptText || call.completionText;
+
+  // Estimate token distribution for the prompt
+  const promptTokenBreakdown = useMemo(() => {
+    if (!call.promptText) return null;
+    const lines = call.promptText.split("\n");
+    let systemChars = 0;
+    let contextChars = 0;
+    let historyChars = 0;
+    let userChars = 0;
+    let section: "system" | "context" | "history" | "user" = "system";
+
+    for (const line of lines) {
+      if (line.includes("你是一个知识库问答助手") || line.includes("你是检索查询改写助手")) {
+        section = "system";
+      } else if (line.startsWith("上下文：") || line.match(/^\[\d+\] 来源:/)) {
+        section = "context";
+      } else if (line.match(/^(用户|助手):/)) {
+        section = "history";
+      } else if (line.match(/^(用户最新问题|改写后的独立问题)/)) {
+        section = "user";
+      }
+      const len = line.length;
+      if (section === "system") systemChars += len;
+      else if (section === "context") contextChars += len;
+      else if (section === "history") historyChars += len;
+      else userChars += len;
+    }
+
+    const total = systemChars + contextChars + historyChars + userChars || 1;
+    return {
+      system: { chars: systemChars, pct: Math.round((systemChars / total) * 100) },
+      context: { chars: contextChars, pct: Math.round((contextChars / total) * 100) },
+      history: { chars: historyChars, pct: Math.round((historyChars / total) * 100) },
+      user: { chars: userChars, pct: Math.round((userChars / total) * 100) },
+    };
+  }, [call.promptText]);
+
+  return (
+    <div className="min-w-0 rounded-lg border bg-card px-3 py-2 shadow-sm transition-colors hover:border-primary/30">
+      {/* Meta row: operation + provider/model ... time */}
+      <div
+        className={cn("flex min-w-0 items-center gap-2", hasDetail && "cursor-pointer")}
+        onClick={() => hasDetail && setExpanded(!expanded)}
+      >
+        {hasDetail && (
+          expanded
+            ? <ChevronDown className="h-3 w-3 shrink-0 text-muted-foreground" />
+            : <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
+        )}
+        <Badge
+          variant="outline"
+          className={cn(
+            "shrink-0 px-1.5 text-[10px] leading-none",
+            OPERATION_STYLES[call.operation] ??
+              "text-muted-foreground bg-muted border-transparent"
+          )}
+        >
+          {OPERATION_LABELS[call.operation] ?? call.operation}
+        </Badge>
+        <span className="flex min-w-0 items-center gap-1 truncate text-[11px] text-muted-foreground">
+          <Cpu className="h-3 w-3 shrink-0" />
+          {call.provider} · {call.model}
+        </span>
+        {call.status === "error" && (
+          <Badge
+            variant="outline"
+            className="shrink-0 border-red-500/20 bg-red-500/10 px-1.5 text-[10px] leading-none text-red-600"
+          >
+            失败
+          </Badge>
+        )}
+        <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+          {formatTime(call.ts)}
+        </span>
+      </div>
+
+      {/* Metrics row */}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
+          <Clock className="h-3 w-3" />
+          {formatLatency(call.latencyMs)}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Hash className="h-3 w-3" />
+          {call.totalTokens.toLocaleString()} tok
+          <span className="text-muted-foreground/60">
+            ({call.promptTokens}↑ / {call.completionTokens}↓)
+          </span>
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Coins className="h-3 w-3" />
+          {formatCost(call.estimatedCostUsd)}
+        </span>
+      </div>
+
+      {/* Error detail */}
+      {call.status === "error" && call.error && (
+        <p className="mt-1.5 min-w-0 break-words text-[11px] text-destructive">
+          {call.error}
+        </p>
+      )}
+
+      {/* Meta (e.g. retrieval diagnostics) */}
+      {call.meta && Object.keys(call.meta).length > 0 && !expanded && (
+        <pre className="mt-1.5 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 px-2 py-1 font-mono text-[10px] leading-relaxed text-muted-foreground">
+          {JSON.stringify(call.meta, null, 2)}
+        </pre>
+      )}
+
+      {/* Expanded prompt detail */}
+      {expanded && (
+        <div className="mt-3 space-y-3 border-t pt-3">
+          {/* Token distribution bar */}
+          {promptTokenBreakdown && (
+            <div>
+              <div className="mb-1.5 flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+                <FileText className="h-3 w-3" />
+                Token 预算分布
+              </div>
+              <div className="flex h-3 overflow-hidden rounded-full">
+                {promptTokenBreakdown.system.pct > 0 && (
+                  <div
+                    className="bg-violet-400 transition-all"
+                    style={{ width: `${promptTokenBreakdown.system.pct}%` }}
+                    title={`System: ${promptTokenBreakdown.system.pct}%`}
+                  />
+                )}
+                {promptTokenBreakdown.context.pct > 0 && (
+                  <div
+                    className="bg-emerald-400 transition-all"
+                    style={{ width: `${promptTokenBreakdown.context.pct}%` }}
+                    title={`Context: ${promptTokenBreakdown.context.pct}%`}
+                  />
+                )}
+                {promptTokenBreakdown.history.pct > 0 && (
+                  <div
+                    className="bg-sky-400 transition-all"
+                    style={{ width: `${promptTokenBreakdown.history.pct}%` }}
+                    title={`History: ${promptTokenBreakdown.history.pct}%`}
+                  />
+                )}
+                {promptTokenBreakdown.user.pct > 0 && (
+                  <div
+                    className="bg-amber-400 transition-all"
+                    style={{ width: `${promptTokenBreakdown.user.pct}%` }}
+                    title={`User: ${promptTokenBreakdown.user.pct}%`}
+                  />
+                )}
+              </div>
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[10px]">
+                <span className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-violet-400" />
+                  System {promptTokenBreakdown.system.pct}%
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                  Context {promptTokenBreakdown.context.pct}%
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-sky-400" />
+                  History {promptTokenBreakdown.history.pct}%
+                </span>
+                <span className="flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-full bg-amber-400" />
+                  User {promptTokenBreakdown.user.pct}%
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Prompt text */}
+          {call.promptText && (
+            <div>
+              <div className="mb-1 text-[10px] font-medium text-muted-foreground">
+                Prompt ({call.promptText.length} chars)
+              </div>
+              <pre className="max-h-48 overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 px-2.5 py-2 font-mono text-[10px] leading-relaxed text-foreground/80">
+                {call.promptText}
+              </pre>
+            </div>
+          )}
+
+          {/* Completion text */}
+          {call.completionText && (
+            <div>
+              <div className="mb-1 flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
+                <MessageSquare className="h-3 w-3" />
+                Completion ({call.completionText.length} chars)
+              </div>
+              <pre className="max-h-36 overflow-y-auto whitespace-pre-wrap break-all rounded-md bg-emerald-500/5 px-2.5 py-2 font-mono text-[10px] leading-relaxed text-foreground/80">
+                {call.completionText}
+              </pre>
+            </div>
+          )}
+
+          {/* Meta expanded */}
+          {call.meta && Object.keys(call.meta).length > 0 && (
+            <div>
+              <div className="mb-1 text-[10px] font-medium text-muted-foreground">Meta</div>
+              <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-muted/60 px-2 py-1 font-mono text-[10px] leading-relaxed text-muted-foreground">
+                {JSON.stringify(call.meta, null, 2)}
+              </pre>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
