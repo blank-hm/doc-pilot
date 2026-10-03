@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { retrieveContext, type RetrievalResult } from "./retrievalService.js";
 import { prisma } from "../db/client.js";
-import { MAX_HISTORY } from "@doc-pilot/shared";
+import { MAX_HISTORY, stripMarkdown } from "@doc-pilot/shared";
 import { providerManager } from "../providers/providerManager.js";
 import { createChildLogger } from "../lib/logger.js";
 import { recordLlmCall } from "../lib/observability.js";
@@ -193,6 +193,14 @@ export async function* streamChat(
 }
 
 /**
+ * Truncate by Unicode code points instead of UTF-16 code units, so surrogate
+ * pairs (e.g. emoji) are never split into lone surrogates at the boundary.
+ */
+function truncateChars(text: string, max: number): string {
+  return [...text].slice(0, max).join("");
+}
+
+/**
  * Generate a title for a conversation.
  *
  * Uses the first user turn (and the assistant reply when available) to ask the
@@ -216,7 +224,7 @@ export async function generateConversationTitle(
   // Fallback derived from the first available content, so we never surface the
   // "New Chat" placeholder once the user has actually said something.
   const fallback = messages.length
-    ? messages[0].content.replace(/\s+/g, " ").trim().slice(0, 20) || "New Chat"
+    ? truncateChars(stripMarkdown(messages[0].content), 20) || "New Chat"
     : "New Chat";
 
   if (messages.length === 0) return fallback;
@@ -243,12 +251,14 @@ export async function generateConversationTitle(
       messages: promptMessages,
       maxTokens: 50,
     });
-    // Strip wrapping quotes/brackets the model sometimes adds and clamp length.
-    const title = raw
-      .replace(/^["'「『【\[]+|["'」』】\]]+$/g, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 30);
+    // Strip markdown formatting plus any wrapping quotes/brackets the model
+    // sometimes adds, then clamp length so titles land in the DB as plain text.
+    const title = truncateChars(
+      stripMarkdown(raw)
+        .replace(/^["'「『【\[]+|["'」』】\]]+$/g, "")
+        .trim(),
+      30
+    );
 
     recordLlmCall({
       provider: provider.name,
@@ -261,8 +271,11 @@ export async function generateConversationTitle(
       status: "success",
     });
 
-    titleLog.info({ title }, "conversation title generated");
-    return title || fallback;
+    // A title with no letters/digits (e.g. leftover markdown punctuation such
+    // as "*") is noise — fall back so we never store a meaningless title.
+    const finalTitle = /[\p{L}\p{N}]/u.test(title) ? title : fallback;
+    titleLog.info({ title: finalTitle }, "conversation title generated");
+    return finalTitle;
   } catch (err) {
     recordLlmCall({
       provider: provider.name,

@@ -15,7 +15,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { MessageSquare, SquarePen, Trash2, Search } from "lucide-react";
-import type { Conversation } from "@doc-pilot/shared";
+import { stripMarkdown, type Conversation } from "@doc-pilot/shared";
 
 interface ConversationListProps {
   knowledgeBaseId: string;
@@ -39,7 +39,9 @@ export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
     if (!conversations) return [];
     if (!search.trim()) return conversations;
     const q = search.toLowerCase();
-    return conversations.filter((c) => c.title.toLowerCase().includes(q));
+    return conversations.filter((c) =>
+      stripMarkdown(c.title).toLowerCase().includes(q)
+    );
   }, [conversations, search]);
 
   const handleCreate = async () => {
@@ -94,6 +96,7 @@ export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
           <div className="space-y-0.5">
             {filtered.map((conv) => {
               const active = currentConversation?.id === conv.id;
+              const plainTitle = stripMarkdown(conv.title);
               return (
                 <div key={conv.id} className="group relative">
                   <Tooltip>
@@ -115,12 +118,12 @@ export function ConversationList({ knowledgeBaseId }: ConversationListProps) {
                           )}
                         />
                         <span className="min-w-0 flex-1 truncate text-left">
-                          {conv.title}
+                          {plainTitle}
                         </span>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent side="right" className="max-w-xs break-words">
-                      {conv.title}
+                      {plainTitle}
                     </TooltipContent>
                   </Tooltip>
                   <div className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100">
