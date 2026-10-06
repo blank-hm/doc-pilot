@@ -31,6 +31,7 @@ documents.get("/", async (c) => {
     fileType: doc.fileType,
     fileSize: doc.fileSize,
     status: doc.status as Document["status"],
+    errorMessage: doc.errorMessage,
     chunkCount: doc.chunkCount,
     createdAt: doc.createdAt.toISOString(),
   }));
@@ -94,6 +95,7 @@ documents.post("/upload", async (c) => {
     fileType: doc.fileType,
     fileSize: doc.fileSize,
     status: doc.status as Document["status"],
+    errorMessage: doc.errorMessage,
     chunkCount: doc.chunkCount,
     createdAt: doc.createdAt.toISOString(),
   };

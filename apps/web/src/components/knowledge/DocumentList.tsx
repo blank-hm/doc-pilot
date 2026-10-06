@@ -159,6 +159,11 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
                     {formatFileSize(doc.fileSize)} · {doc.chunkCount} 个文档块
                     · {formatDateTime(doc.createdAt)}
                   </p>
+                  {doc.status === "failed" && doc.errorMessage && (
+                    <p className="mt-1 text-xs text-destructive">
+                      {doc.errorMessage}
+                    </p>
+                  )}
                 </div>
                 <Badge variant="outline" className={meta.className}>
                   <StatusIcon

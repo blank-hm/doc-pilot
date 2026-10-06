@@ -25,6 +25,7 @@ export interface Document {
   fileType: string;
   fileSize: number;
   status: DocumentStatus;
+  errorMessage?: string | null;
   chunkCount: number;
   createdAt: string;
 }

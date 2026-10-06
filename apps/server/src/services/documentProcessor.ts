@@ -34,9 +34,16 @@ export async function processDocument(
     docLog.info({ chunkCount: chunks.length }, "text split complete");
 
     if (chunks.length === 0) {
+      const errorMsg = text.length === 0 
+        ? "PDF 解析后未提取到文本内容。可能是扫描版 PDF（图片格式），请上传文本型 PDF 文件。"
+        : "文档分片后结果为空，请检查文档内容是否有效。";
+      docLog.warn({ textLength: text.length, errorMsg }, "no chunks generated from document");
       await prisma.document.update({
         where: { id: documentId },
-        data: { status: "failed" },
+        data: { 
+          status: "failed",
+          errorMessage: errorMsg,
+        },
       });
       return;
     }
@@ -105,11 +112,15 @@ export async function processDocument(
 
     docLog.info({ chunkCount: chunks.length }, "document processing complete");
   } catch (error) {
-    docLog.error({ err: error }, "failed to process document");
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    docLog.error({ err: error, errorMessage }, "failed to process document");
     try {
       await prisma.document.update({
         where: { id: documentId },
-        data: { status: "failed" },
+        data: { 
+          status: "failed",
+          errorMessage: `文档处理失败: ${errorMessage}`,
+        },
       });
     } catch (updateError) {
       docLog.error({ err: updateError }, "failed to update document status to failed");
