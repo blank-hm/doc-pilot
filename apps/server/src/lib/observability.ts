@@ -22,7 +22,9 @@ export type LlmOperation =
   | "title"
   | "embedding"
   | "rerank"
-  | "judge";
+  | "judge"
+  | "agent-loop"
+  | "agent-final";
 
 export interface LlmCallTrace {
   /** 在进程生命周期内稳定单调递增的 id。 */

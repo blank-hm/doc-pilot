@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useChatStore } from "@/stores/chatStore";
 import { useUiStore } from "@/stores/uiStore";
+import { useAuthStore } from "@/stores/authStore";
 import { useHotkeys } from "@/hooks/useHotkeys";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 import { ConversationList } from "@/components/layout/Sidebar";
@@ -14,13 +15,17 @@ import { RetrievalDashboard } from "@/components/eval/RetrievalDashboard";
 import { EvalMetricsPanel } from "@/components/eval/EvalMetricsPanel";
 import { SplitComparePanel } from "@/components/eval/SplitComparePanel";
 import { ChunkInspector } from "@/components/chunks/ChunkInspector";
+import { AgentChatPanel } from "@/components/agent/AgentChatPanel";
+import { AuthPage } from "@/components/auth/AuthPage";
+import { AuthDialog } from "@/components/auth/AuthDialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { Button } from "@/components/ui/button";
-import { Loader2, Database } from "lucide-react";
+import { Loader2, Database, Bot } from "lucide-react";
 
 const VIEW_META: Record<AppView, { title: string; description: string }> = {
   chat: { title: "智能对话", description: "基于知识库内容的 RAG 问答" },
+  agent: { title: "Agent 模式", description: "AI 智能体，可自主调用工具完成任务" },
   documents: { title: "文档管理", description: "上传与维护知识库文档" },
   chunks: { title: "文档分块列表", description: "查看文档切分与向量索引详情" },
   "split-compare": { title: "切分策略对比", description: "递归字符切分 vs 语义切分 A/B 对比分析" },
@@ -35,7 +40,15 @@ export default function Home() {
   useEffect(() => setMounted(true), []);
 
   const { currentKnowledgeBase } = useChatStore();
-  const { setKbCreateOpen } = useUiStore();
+  const { setKbCreateOpen, authOpen, setAuthOpen } = useUiStore();
+  const { user, checkAuth, token } = useAuthStore();
+
+  // 启动时检查认证状态
+  useEffect(() => {
+    if (mounted && token) {
+      checkAuth();
+    }
+  }, [mounted, token, checkAuth]);
 
   // 全局键盘快捷键
   useHotkeys();
@@ -83,6 +96,18 @@ export default function Home() {
             </div>
           ) : activeView === "chat" ? (
             <ChatWindow />
+          ) : activeView === "agent" ? (
+            !user ? (
+              <div className="flex h-full items-center justify-center">
+                <EmptyState
+                  icon={Bot}
+                  title="Agent 模式需要登录"
+                  description="登录后即可使用 Agent 模式，AI 将自主调用工具帮你完成任务"
+                />
+              </div>
+            ) : (
+              <AgentChatPanel />
+            )
           ) : activeView === "documents" ? (
             <DocumentList knowledgeBaseId={currentKnowledgeBase.id} />
           ) : activeView === "chunks" ? (
@@ -100,6 +125,9 @@ export default function Home() {
 
       {/* 日志与可观测性抽屉 */}
       <LogsDrawer />
+
+      {/* 登录/注册对话框 */}
+      <AuthDialog open={authOpen} onOpenChange={setAuthOpen} />
     </div>
   );
 }

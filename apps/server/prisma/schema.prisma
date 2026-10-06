@@ -7,14 +7,39 @@ datasource db {
   provider = "postgresql"
 }
 
+// ============================================================
+// 用户认证
+// ============================================================
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique @db.VarChar(255)
+  name         String   @db.VarChar(100)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         String   @default("user") @db.VarChar(20)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  knowledgeBases KnowledgeBase[]
+  conversations  AgentConversation[]
+
+  @@map("users")
+}
+
+// ============================================================
+// 知识库 & 文档
+// ============================================================
+
 model KnowledgeBase {
   id          String   @id @default(uuid())
+  userId      String   @map("user_id")
   name        String   @db.VarChar(255)
   description String?
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  documents    Document[]
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents     Document[]
   conversations Conversation[]
   evalCases     EvalCase[]
 
@@ -54,6 +79,10 @@ model DocumentChunk {
   @@index([documentId])
   @@map("document_chunks")
 }
+
+// ============================================================
+// RAG 对话（知识库问答）
+// ============================================================
 
 model Conversation {
   id              String   @id @default(uuid())
@@ -100,4 +129,36 @@ model EvalCase {
 
   @@index([knowledgeBaseId])
   @@map("eval_cases")
+}
+
+// ============================================================
+// Agent 对话（工具调用）
+// ============================================================
+
+model AgentConversation {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  title     String   @default("Agent 对话")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AgentMessage[]
+
+  @@map("agent_conversations")
+}
+
+model AgentMessage {
+  id             String   @id @default(uuid())
+  conversationId String   @map("conversation_id")
+  role           String   @db.VarChar(50)
+  content        String
+  toolCalls      Json?    @map("tool_calls")
+  toolCallId     String?  @map("tool_call_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  conversation AgentConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@map("agent_messages")
 }

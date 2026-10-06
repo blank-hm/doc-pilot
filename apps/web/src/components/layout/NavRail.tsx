@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/uiStore";
+import { useAuthStore } from "@/stores/authStore";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -18,13 +19,17 @@ import {
   ScrollText,
   Sparkles,
   GitCompare,
+  Bot,
+  LogOut,
+  UserCircle,
 } from "lucide-react";
 
-export type AppView = "chat" | "documents" | "chunks" | "review" | "metrics" | "split-compare";
+export type AppView = "chat" | "documents" | "chunks" | "review" | "metrics" | "split-compare" | "agent";
 
 const NAV_ITEMS: { key: AppView; label: string; icon: typeof MessageSquare }[] =
   [
     { key: "chat", label: "智能对话", icon: MessageSquare },
+    { key: "agent", label: "Agent 模式", icon: Bot },
     { key: "documents", label: "文档管理", icon: FileText },
     { key: "chunks", label: "文档分块列表", icon: Layers },
     { key: "split-compare", label: "切分策略对比", icon: GitCompare },
@@ -40,6 +45,8 @@ interface NavRailProps {
 /** 左侧图标导航栏：带悬浮提示的主导航。 */
 export function NavRail({ activeView, onViewChange }: NavRailProps) {
   const { setLogsOpen } = useUiStore();
+  const { user, logout } = useAuthStore();
+  const { setAuthOpen } = useUiStore();
 
   return (
     <nav className="flex h-full w-14 flex-col items-center border-r bg-card py-3">
@@ -81,6 +88,44 @@ export function NavRail({ activeView, onViewChange }: NavRailProps) {
 
       {/* 底部工具 */}
       <div className="mt-auto flex flex-col gap-1">
+        {/* 用户信息 / 登录状态 */}
+        {user ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-xl"
+                onClick={logout}
+              >
+                <LogOut />
+                <span className="sr-only">退出登录</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              <div className="text-center">
+                <p className="text-xs font-medium">{user.name}</p>
+                <p className="text-xs text-muted-foreground">点击退出</p>
+              </div>
+            </TooltipContent>
+          </Tooltip>
+        ) : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-xl"
+                onClick={() => setAuthOpen(true)}
+              >
+                <UserCircle className="h-5 w-5" />
+                <span className="sr-only">登录</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">点击登录</TooltipContent>
+          </Tooltip>
+        )}
+
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

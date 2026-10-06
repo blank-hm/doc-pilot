@@ -179,3 +179,61 @@ export interface EvalMetricsResponse {
   aggregate: AggregateMetrics;
   results: EvalCaseResult[];
 }
+
+// --- 用户认证 ---
+export interface AuthUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  createdAt?: string;
+}
+
+export interface AuthResponse {
+  token: string;
+  user: AuthUser;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export interface RegisterInput {
+  email: string;
+  password: string;
+  name: string;
+}
+
+// --- Agent 对话 ---
+export interface AgentConversation {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgentMessage {
+  id: string;
+  role: "user" | "assistant" | "tool";
+  content: string;
+  toolCalls?: AgentToolCall[] | null;
+  toolCallId?: string | null;
+  createdAt: string;
+}
+
+export interface AgentToolCall {
+  id: string;
+  type: "function";
+  function: {
+    name: string;
+    arguments: string;
+  };
+}
+
+export interface ToolCallResult {
+  toolName: string;
+  args: Record<string, unknown>;
+  result: string;
+  duration: number;
+}

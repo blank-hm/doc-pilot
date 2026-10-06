@@ -1,4 +1,4 @@
-import type { Hono } from "hono";
+import type { Hono, Env } from "hono";
 import { createChildLogger } from "../lib/logger.js";
 
 const log = createChildLogger("error");
@@ -6,7 +6,7 @@ const log = createChildLogger("error");
 /** 允许对外返回的错误状态码集合。 */
 type ErrorStatus = 400 | 404 | 409 | 500;
 
-export function setupErrorHandler(app: Hono) {
+export function setupErrorHandler<E extends Env = {}>(app: Hono<E>) {
   app.onError((err, c) => {
     const reqId = (c.get("reqId" as never) as string) || "unknown";
     const method = c.req.method;

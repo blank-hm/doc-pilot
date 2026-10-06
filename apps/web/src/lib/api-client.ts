@@ -5,6 +5,10 @@ import type {
   EvalCase,
   CreateEvalCaseInput,
   EvalMetricsResponse,
+  AuthResponse,
+  AuthUser,
+  AgentConversation,
+  AgentMessage,
 } from "@doc-pilot/shared";
 
 export interface LogEntry {
@@ -165,11 +169,17 @@ async function request<T>(
   path: string,
   options?: RequestInit
 ): Promise<ApiResponse<T>> {
+  // 从 localStorage 获取 token（如果存在）
+  const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options?.headers as Record<string, string> || {}),
+  };
+
   const res = await fetch(`${SERVER_URL}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...options?.headers,
-    },
+    headers,
     ...options,
   });
 
@@ -306,4 +316,36 @@ export const apiClient = {
     request<{ total: number; positive: number; negative: number; noFeedback: number; satisfactionRate: number; reasonBreakdown: Record<string, number> }>(
       `/api/chat/feedback/stats?knowledgeBaseId=${knowledgeBaseId}`
     ),
+
+  // --- 认证 ---
+  login: (email: string, password: string) =>
+    request<AuthResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+
+  register: (email: string, password: string, name: string) =>
+    request<AuthResponse>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ email, password, name }),
+    }),
+
+  getMe: () =>
+    request<AuthUser>("/api/auth/me"),
+
+  // --- Agent 对话 ---
+  getAgentConversations: () =>
+    request<AgentConversation[]>("/api/agent/conversations"),
+
+  createAgentConversation: (title?: string) =>
+    request<AgentConversation>("/api/agent/conversations", {
+      method: "POST",
+      body: JSON.stringify({ title }),
+    }),
+
+  deleteAgentConversation: (id: string) =>
+    request(`/api/agent/conversations/${id}`, { method: "DELETE" }),
+
+  getAgentMessages: (conversationId: string) =>
+    request<AgentMessage[]>(`/api/agent/conversations/${conversationId}/messages`),
 };
