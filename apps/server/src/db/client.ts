@@ -1,29 +1,20 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../generated/prisma/client.js";
-import pg from "pg";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
 function createPrismaClient(): PrismaClient {
-  // Prisma 7 需要驱动适配器。PrismaPg 接受 pg.Pool 实例或 PoolConfig。
+  // Prisma 7 需要驱动适配器。PrismaPg 接受 pg.PoolConfig。
+  // 注意：Render 服务器不支持 IPv6，Supabase 直接连接主机名会返回 IPv6 地址，
+  // 需要使用 Supabase Connection Pooler URL（端口 6543），它返回 IPv4 地址。
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("DATABASE_URL environment variable is not set");
   }
 
-  // 创建 pg.Pool 并强制使用 IPv4（family: 4）
-  // 解决 Render 服务器上 IPv6 ENETUNREACH 问题
-  const pool = new pg.Pool({
-    connectionString,
-    ssl: { rejectUnauthorized: false },
-    // @ts-expect-error pg.Pool 支持 family 选项
-    family: 4, // 强制 IPv4
-    connectionTimeoutMillis: 10000,
-  });
-
-  const adapter = new PrismaPg(pool);
+  const adapter = new PrismaPg({ connectionString });
   return new PrismaClient({ adapter });
 }
 
