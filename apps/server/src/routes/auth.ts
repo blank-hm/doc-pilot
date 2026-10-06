@@ -39,12 +39,16 @@ auth.post("/register", async (c) => {
   // 密码加密
   const passwordHash = await bcrypt.hash(password, 10);
 
+  // 检查是否是第一个用户，如果是则设为管理员
+  const userCount = await prisma.user.count();
+  const role = userCount === 0 ? "admin" : "user";
+
   // 创建用户
   const user = await prisma.user.create({
-    data: { email, name, passwordHash },
+    data: { email, name, passwordHash, role },
   });
 
-  log.info({ userId: user.id, email }, "user registered");
+  log.info({ userId: user.id, email, role }, "user registered");
 
   // 生成 token
   const token = generateToken({ userId: user.id, email: user.email });
@@ -58,6 +62,7 @@ auth.post("/register", async (c) => {
           id: user.id,
           email: user.email,
           name: user.name,
+          role: user.role,
         },
       },
     },
@@ -103,6 +108,7 @@ auth.post("/login", async (c) => {
         id: user.id,
         email: user.email,
         name: user.name,
+        role: user.role,
       },
     },
   });

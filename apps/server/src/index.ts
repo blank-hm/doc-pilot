@@ -10,6 +10,7 @@ import logs from "./routes/logs.js";
 import evalRoutes from "./routes/eval.js";
 import auth from "./routes/auth.js";
 import agent from "./routes/agent.js";
+import admin from "./routes/admin.js";
 import { prisma } from "./db/client.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { setupErrorHandler } from "./middleware/error-handler.js";
@@ -54,6 +55,7 @@ app.route("/api/logs", logs);
 app.route("/api/eval", evalRoutes);
 app.route("/api/auth", auth);
 app.route("/api/agent", agent);
+app.route("/api/admin", admin);
 
 // 知识库增删改查
 app.get("/api/knowledge-bases", async (c) => {
