@@ -14,10 +14,12 @@ export type ProviderName = "deepseek" | "gemini" | "siliconflow";
  */
 class ProviderManager {
   private activeProvider: LLMProvider;
-  private providers: Map<ProviderName, () => LLMProvider>;
+  private factories: Map<ProviderName, () => LLMProvider>;
+  /** 已构造的 provider 实例缓存：每个 provider 至多构造一次，复用其 OpenAI 客户端。 */
+  private instances: Map<ProviderName, LLMProvider> = new Map();
 
   constructor() {
-    this.providers = new Map<ProviderName, () => LLMProvider>([
+    this.factories = new Map<ProviderName, () => LLMProvider>([
       ["deepseek", () => new DeepSeekProvider() as LLMProvider],
       ["gemini", () => new GeminiProvider() as LLMProvider],
       ["siliconflow", () => new SiliconFlowProvider() as LLMProvider],
@@ -25,16 +27,21 @@ class ProviderManager {
 
     // 默认使用 SiliconFlow，或使用环境变量配置的 provider
     const defaultProvider = (process.env.DEFAULT_PROVIDER as ProviderName) || "siliconflow";
-    this.activeProvider = this.createProvider(defaultProvider);
+    this.activeProvider = this.getOrCreate(defaultProvider);
     log.info({ provider: defaultProvider }, "provider manager initialized");
   }
 
-  private createProvider(name: ProviderName): LLMProvider {
-    const factory = this.providers.get(name);
+  /** 惰性构造并缓存 provider 实例，避免重复创建 OpenAI 客户端。 */
+  private getOrCreate(name: ProviderName): LLMProvider {
+    const cached = this.instances.get(name);
+    if (cached) return cached;
+    const factory = this.factories.get(name);
     if (!factory) {
       throw new Error(`Unknown provider: ${name}`);
     }
-    return factory();
+    const instance = factory();
+    this.instances.set(name, instance);
+    return instance;
   }
 
   /**
@@ -48,7 +55,7 @@ class ProviderManager {
    * 切换到另一个 provider
    */
   setProvider(name: ProviderName): LLMProvider {
-    this.activeProvider = this.createProvider(name);
+    this.activeProvider = this.getOrCreate(name);
     log.info({ provider: name }, "provider switched");
     return this.activeProvider;
   }
@@ -64,10 +71,10 @@ class ProviderManager {
    * 列出所有可用的 provider
    */
   getAvailableProviders(): { name: string; displayName: string }[] {
-    return Array.from(this.providers.entries()).map(([name, factory]) => {
-      const provider = factory();
-      return { name, displayName: provider.displayName };
-    });
+    return Array.from(this.factories.keys()).map((name) => ({
+      name,
+      displayName: this.getOrCreate(name).displayName,
+    }));
   }
 }
 

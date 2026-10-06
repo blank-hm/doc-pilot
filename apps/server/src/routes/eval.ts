@@ -8,7 +8,21 @@ import {
 } from "../pipeline/vectorStore.js";
 import { tokenizeQuery } from "../pipeline/tokenizer.js";
 import { rrfFuse, computeCoverage, rerankScore, RRF_K, COVERAGE_BONUS } from "../pipeline/reranker.js";
-import { TOP_K } from "@doc-pilot/shared";
+import { retrieveContext, type RetrievalResult } from "../services/retrievalService.js";
+import {
+  evaluateRanking,
+  aggregateRankingMetrics,
+  type RetrievedItem,
+} from "../pipeline/evalMetrics.js";
+import { providerManager } from "../providers/providerManager.js";
+import { recordLlmCall } from "../lib/observability.js";
+import {
+  TOP_K,
+  type EvalCase,
+  type CreateEvalCaseInput,
+  type EvalCaseResult,
+  type EvalMetricsResponse,
+} from "@doc-pilot/shared";
 import { prisma } from "../db/client.js";
 import { createChildLogger } from "../lib/logger.js";
 
@@ -296,6 +310,250 @@ evalRoutes.get("/retrieval", async (c) => {
       {
         success: false,
         error: err instanceof Error ? err.message : "Retrieval evaluation failed",
+      },
+      500
+    );
+  }
+});
+
+/* ================================================================== */
+/* 量化评估：golden set 管理 + Top-K 检索指标 + 可选 LLM 评审      */
+/* ================================================================== */
+
+/** LLM-as-judge 系统提示：评估检索上下文对回答问题的充分性。 */
+const JUDGE_SYSTEM_PROMPT = `你是检索质量评审员。判断“检索到的上下文”是否足以回答“用户问题”。
+只输出一个 JSON 对象，不要任何多余文字：{"score": <0到1之间的小数>, "reason": "<不超过30字的理由>"}
+score 含义：1 表示上下文完全足以回答，0 表示完全无关或不足以回答。`;
+
+/** Prisma Json 字段安全解析为字符串数组。 */
+function parseJsonArray(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.filter((v): v is string => typeof v === "string");
+  }
+  return [];
+}
+
+interface EvalCaseRow {
+  id: string;
+  knowledgeBaseId: string;
+  question: string;
+  expectedChunkIds: unknown;
+  expectedDocumentIds: unknown;
+  note: string | null;
+  createdAt: Date;
+}
+
+function mapEvalCase(row: EvalCaseRow): EvalCase {
+  return {
+    id: row.id,
+    knowledgeBaseId: row.knowledgeBaseId,
+    question: row.question,
+    expectedChunkIds: parseJsonArray(row.expectedChunkIds),
+    expectedDocumentIds: parseJsonArray(row.expectedDocumentIds),
+    note: row.note,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/** 解析 LLM 评审输出，鲁棒地提取 {score, reason}。 */
+function parseJudgeOutput(raw: string): { score: number | null; reason?: string } {
+  try {
+    const m = raw.match(/\{[\s\S]*\}/);
+    if (!m) return { score: null };
+    const obj = JSON.parse(m[0]) as { score?: unknown; reason?: unknown };
+    const s = Number(obj.score);
+    const score = Number.isFinite(s)
+      ? Math.round(Math.max(0, Math.min(1, s)) * 1e4) / 1e4
+      : null;
+    const reason =
+      typeof obj.reason === "string" ? obj.reason.slice(0, 200) : undefined;
+    return { score, reason };
+  } catch {
+    return { score: null };
+  }
+}
+
+/** 调用当前 provider 对检索上下文的充分性打分（0-1）；失败返回 null。 */
+async function judgeContextSufficiency(
+  question: string,
+  retrieved: RetrievalResult[]
+): Promise<{ score: number | null; reason?: string }> {
+  const provider = providerManager.getProvider();
+  const contextStr = retrieved
+    .map((r, i) => `[${i + 1}] ${r.content}`)
+    .join("\n\n")
+    .slice(0, 6000);
+  const promptText = `用户问题：${question}\n\n检索到的上下文：\n${contextStr || "（无）"}`;
+  const start = Date.now();
+  try {
+    const raw = await provider.createChatCompletion({
+      messages: [
+        { role: "system", content: JUDGE_SYSTEM_PROMPT },
+        { role: "user", content: promptText },
+      ],
+      maxTokens: 200,
+    });
+    const parsed = parseJudgeOutput(raw);
+    recordLlmCall({
+      provider: provider.name,
+      model: provider.chatModel,
+      operation: "judge",
+      latencyMs: Date.now() - start,
+      promptText,
+      completionText: raw,
+      status: "success",
+      meta: { score: parsed.score },
+    });
+    return parsed;
+  } catch (err) {
+    recordLlmCall({
+      provider: provider.name,
+      model: provider.chatModel,
+      operation: "judge",
+      latencyMs: Date.now() - start,
+      promptText,
+      status: "error",
+      error: err instanceof Error ? err.message : String(err),
+    });
+    log.warn({ err }, "llm judge failed");
+    return { score: null };
+  }
+}
+
+/**
+ * GET /api/eval/cases?knowledgeBaseId=xxx
+ * 列出某知识库的全部评估用例（golden set）。
+ */
+evalRoutes.get("/cases", async (c) => {
+  const knowledgeBaseId = c.req.query("knowledgeBaseId");
+  if (!knowledgeBaseId) {
+    return c.json(
+      { success: false, error: "knowledgeBaseId is required" },
+      400
+    );
+  }
+  const cases = await prisma.evalCase.findMany({
+    where: { knowledgeBaseId },
+    orderBy: { createdAt: "asc" },
+  });
+  return c.json({ success: true, data: cases.map(mapEvalCase) });
+});
+
+/**
+ * POST /api/eval/cases
+ * 新增一条评估用例。body: CreateEvalCaseInput。
+ */
+evalRoutes.post("/cases", async (c) => {
+  const body = await c.req.json<CreateEvalCaseInput>();
+  if (!body.knowledgeBaseId || !body.question?.trim()) {
+    return c.json(
+      { success: false, error: "knowledgeBaseId and question are required" },
+      400
+    );
+  }
+  const created = await prisma.evalCase.create({
+    data: {
+      knowledgeBaseId: body.knowledgeBaseId,
+      question: body.question.trim(),
+      expectedChunkIds: body.expectedChunkIds ?? [],
+      expectedDocumentIds: body.expectedDocumentIds ?? [],
+      note: body.note ?? null,
+    },
+  });
+  return c.json({ success: true, data: mapEvalCase(created) }, 201);
+});
+
+/**
+ * DELETE /api/eval/cases/:id
+ * 删除一条评估用例（不存在时由全局错误处理映射为 404）。
+ */
+evalRoutes.delete("/cases/:id", async (c) => {
+  const id = c.req.param("id");
+  await prisma.evalCase.delete({ where: { id } });
+  return c.json({ success: true });
+});
+
+/**
+ * POST /api/eval/metrics
+ * 对某知识库的整个 golden set 跑一遍真实检索（复用生产路径 retrieveContext），
+ * 逐用例计算 Top-K 指标并聚合。body: { knowledgeBaseId, topK?, judge? }。
+ *
+ * judge=true 时额外调用 LLM 对每个用例的检索上下文充分性打分（会产生 LLM 成本）。
+ * 用例串行执行，避免瞬时并发触发 embedding 限流。
+ */
+evalRoutes.post("/metrics", async (c) => {
+  try {
+    const body = await c.req.json<{
+      knowledgeBaseId: string;
+      topK?: number;
+      judge?: boolean;
+    }>();
+    const knowledgeBaseId = body.knowledgeBaseId;
+    if (!knowledgeBaseId) {
+      return c.json(
+        { success: false, error: "knowledgeBaseId is required" },
+        400
+      );
+    }
+    const topK = body.topK && body.topK > 0 ? body.topK : TOP_K;
+    const wantJudge = !!body.judge;
+
+    const cases = await prisma.evalCase.findMany({
+      where: { knowledgeBaseId },
+      orderBy: { createdAt: "asc" },
+    });
+    log.info(
+      { knowledgeBaseId, topK, caseCount: cases.length, judge: wantJudge },
+      "running eval metrics"
+    );
+
+    const results: EvalCaseResult[] = [];
+    for (const ec of cases) {
+      const labels = {
+        expectedChunkIds: parseJsonArray(ec.expectedChunkIds),
+        expectedDocumentIds: parseJsonArray(ec.expectedDocumentIds),
+      };
+      const retrieved = await retrieveContext(ec.question, knowledgeBaseId, topK);
+      const items: RetrievedItem[] = retrieved.map((r) => ({
+        chunkId: r.chunkId,
+        documentId: r.documentId,
+      }));
+      const metrics = evaluateRanking(items, labels, topK);
+
+      let judgeScore: number | null = null;
+      let judgeReason: string | undefined;
+      if (wantJudge) {
+        const judged = await judgeContextSufficiency(ec.question, retrieved);
+        judgeScore = judged.score;
+        judgeReason = judged.reason;
+      }
+
+      results.push({
+        caseId: ec.id,
+        question: ec.question,
+        metrics,
+        judgeScore,
+        ...(judgeReason ? { judgeReason } : {}),
+        retrievedCount: retrieved.length,
+      });
+    }
+
+    const aggregate = aggregateRankingMetrics(results.map((r) => r.metrics));
+    const data: EvalMetricsResponse = {
+      knowledgeBaseId,
+      topK,
+      caseCount: cases.length,
+      judged: wantJudge,
+      aggregate,
+      results,
+    };
+    return c.json({ success: true, data });
+  } catch (err) {
+    log.error({ err }, "eval metrics failed");
+    return c.json(
+      {
+        success: false,
+        error: err instanceof Error ? err.message : "Eval metrics failed",
       },
       500
     );

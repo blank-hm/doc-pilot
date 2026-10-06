@@ -11,8 +11,10 @@ import { Header } from "@/components/layout/Header";
 import { NavRail, type AppView } from "@/components/layout/NavRail";
 import { LogsDrawer } from "@/components/layout/LogsDrawer";
 import { RetrievalDashboard } from "@/components/eval/RetrievalDashboard";
+import { EvalMetricsPanel } from "@/components/eval/EvalMetricsPanel";
 import { ChunkInspector } from "@/components/chunks/ChunkInspector";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { Button } from "@/components/ui/button";
 import { Loader2, Database } from "lucide-react";
 
@@ -21,6 +23,7 @@ const VIEW_META: Record<AppView, { title: string; description: string }> = {
   documents: { title: "文档管理", description: "上传与维护知识库文档" },
   chunks: { title: "文档分块列表", description: "查看文档切分与向量索引详情" },
   review: { title: "检索评审看板", description: "检索质量与命中数据评审" },
+  metrics: { title: "检索质量评估", description: "基于 golden set 的 Recall / MRR / nDCG 量化评估" },
 };
 
 export default function Home() {
@@ -62,6 +65,7 @@ export default function Home() {
         <Header title={meta.title} description={meta.description} />
 
         <main className="min-h-0 flex-1 overflow-y-auto bg-muted/20">
+          <ErrorBoundary key={activeView}>
           {!currentKnowledgeBase ? (
             <div className="flex h-full items-center justify-center">
               <EmptyState
@@ -81,9 +85,12 @@ export default function Home() {
             <DocumentList knowledgeBaseId={currentKnowledgeBase.id} />
           ) : activeView === "chunks" ? (
             <ChunkInspector knowledgeBaseId={currentKnowledgeBase.id} />
-          ) : (
+          ) : activeView === "review" ? (
             <RetrievalDashboard knowledgeBaseId={currentKnowledgeBase.id} />
+          ) : (
+            <EvalMetricsPanel knowledgeBaseId={currentKnowledgeBase.id} />
           )}
+          </ErrorBoundary>
         </main>
       </div>
 

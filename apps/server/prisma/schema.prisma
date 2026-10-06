@@ -16,6 +16,7 @@ model KnowledgeBase {
 
   documents    Document[]
   conversations Conversation[]
+  evalCases     EvalCase[]
 
   @@map("knowledge_bases")
 }
@@ -80,4 +81,21 @@ model Message {
 
   @@index([conversationId])
   @@map("messages")
+}
+
+// 检索质量评估的 golden set：每条为一个评估用例，
+// 记录问题与人工标注的相关 chunk / document（ground truth）。
+model EvalCase {
+  id                  String   @id @default(uuid())
+  knowledgeBaseId     String   @map("knowledge_base_id")
+  question            String
+  expectedChunkIds    Json     @default("[]") @map("expected_chunk_ids")
+  expectedDocumentIds Json     @default("[]") @map("expected_document_ids")
+  note                String?
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  @@index([knowledgeBaseId])
+  @@map("eval_cases")
 }

@@ -11,6 +11,7 @@
 | **多模型热切换** | SiliconFlow / Gemini / DeepSeek 运行时一键切换 |
 | **LLM 可观测性** | Token 用量、成本估算、延迟监控、Prompt 调试面板 |
 | **检索质量评审** | 可视化向量/关键词/Hybrid 三种策略的得分分布与排名变化 |
+| **量化评估** | 基于 golden set 计算 Recall@K / Precision@K / MRR / nDCG@K / Hit@K，可选 LLM-as-judge 打分上下文充分性 |
 | **文档分块检测** | 分片策略效果可视化：长度分布、token 密度、向量化状态 |
 | **用户反馈闭环** | 点赞/踩 + 原因收集，支持检索质量持续迭代 |
 | **SSE 流式对话** | 打字机效果 + 引用溯源 + 阶段提示 |

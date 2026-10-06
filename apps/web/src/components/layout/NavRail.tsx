@@ -14,11 +14,12 @@ import {
   FileText,
   Layers,
   BarChart3,
+  Gauge,
   ScrollText,
   Sparkles,
 } from "lucide-react";
 
-export type AppView = "chat" | "documents" | "chunks" | "review";
+export type AppView = "chat" | "documents" | "chunks" | "review" | "metrics";
 
 const NAV_ITEMS: { key: AppView; label: string; icon: typeof MessageSquare }[] =
   [
@@ -26,6 +27,7 @@ const NAV_ITEMS: { key: AppView; label: string; icon: typeof MessageSquare }[] =
     { key: "documents", label: "文档管理", icon: FileText },
     { key: "chunks", label: "文档分块列表", icon: Layers },
     { key: "review", label: "检索评审看板", icon: BarChart3 },
+    { key: "metrics", label: "检索质量评估", icon: Gauge },
   ];
 
 interface NavRailProps {

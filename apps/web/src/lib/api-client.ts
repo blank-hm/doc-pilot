@@ -1,4 +1,11 @@
-import type { ApiResponse, ProviderConfig, Message } from "@doc-pilot/shared";
+import type {
+  ApiResponse,
+  ProviderConfig,
+  Message,
+  EvalCase,
+  CreateEvalCaseInput,
+  EvalMetricsResponse,
+} from "@doc-pilot/shared";
 
 export interface LogEntry {
   id: number;
@@ -228,6 +235,29 @@ export const apiClient = {
   // 文档分块
   getDocumentChunks: (documentId: string) =>
     request<DocumentChunksResponse>(`/api/documents/${documentId}/chunks`),
+
+  // 检索质量评估（golden set）
+  getEvalCases: (knowledgeBaseId: string) =>
+    request<EvalCase[]>(`/api/eval/cases?knowledgeBaseId=${knowledgeBaseId}`),
+
+  createEvalCase: (input: CreateEvalCaseInput) =>
+    request<EvalCase>("/api/eval/cases", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  deleteEvalCase: (id: string) =>
+    request(`/api/eval/cases/${id}`, { method: "DELETE" }),
+
+  runEvalMetrics: (params: {
+    knowledgeBaseId: string;
+    topK?: number;
+    judge?: boolean;
+  }) =>
+    request<EvalMetricsResponse>("/api/eval/metrics", {
+      method: "POST",
+      body: JSON.stringify(params),
+    }),
 
   // 消息反馈
   submitFeedback: (messageId: string, feedback: "positive" | "negative" | null, reason?: string) =>
