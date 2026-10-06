@@ -6,9 +6,9 @@ services:
   - type: web
     name: doc-pilot-server
     env: node
-    rootDir: apps/server
-    buildCommand: pnpm install --frozen-lockfile && pnpm run db:generate && pnpm run build
-    startCommand: node dist/index.js
+    rootDir: .
+    buildCommand: pnpm install --frozen-lockfile && cd apps/server && pnpm run db:generate && pnpm run build
+    startCommand: cd apps/server && node dist/index.js
     envVars:
       - key: NODE_ENV
         value: production
