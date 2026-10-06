@@ -1,5 +1,6 @@
 import pdfParse from "pdf-parse";
 import { createChildLogger } from "../lib/logger.js";
+import { detectAdvancedTables, type AdvancedTable } from "./advancedTableDetector.js";
 
 const log = createChildLogger("pdfParser");
 
@@ -29,6 +30,20 @@ export interface ParseResult {
   text: string;
   chunks: ParsedChunk[];
   metadata: DocumentMetadata;
+}
+
+/**
+ * 计算两个字符串的相似度（基于字符重叠率）
+ * 简化版 Jaccard 相似度
+ */
+function calculateSimilarity(str1: string, str2: string): number {
+  const set1 = new Set(str1.split(""));
+  const set2 = new Set(str2.split(""));
+  
+  const intersection = new Set([...set1].filter(x => set2.has(x)));
+  const union = new Set([...set1, ...set2]);
+  
+  return intersection.size / union.size;
 }
 
 /**
@@ -173,6 +188,8 @@ function isListItem(line: string): boolean {
 
 /**
  * 解析 PDF buffer 并提取结构化内容
+ * 
+ * 增强版：同时使用基础文本检测和高级坐标检测，取两者并集
  */
 export async function parsePdf(buffer: Buffer): Promise<ParseResult> {
   const data = await pdfParse(buffer);
@@ -183,11 +200,42 @@ export async function parsePdf(buffer: Buffer): Promise<ParseResult> {
     pageCount: data.numpages 
   }, "PDF parsed, analyzing structure");
   
+  // 并行执行高级表格检测（基于坐标）
+  let advancedTables: AdvancedTable[] = [];
+  try {
+    log.info("starting advanced table detection");
+    advancedTables = await detectAdvancedTables(buffer, 0.6);
+    log.info({ tableCount: advancedTables.length }, "advanced table detection complete");
+  } catch (error) {
+    log.warn({ err: error }, "advanced table detection failed, falling back to text-based detection");
+  }
+  
   // 按段落分割（双换行）
   const paragraphs = fullText.split(/\n\s*\n/).filter(p => p.trim().length > 0);
   
   const chunks: ParsedChunk[] = [];
   let tableCount = 0;
+  
+  // 如果有高级表格检测结果，先添加它们
+  if (advancedTables.length > 0) {
+    log.info({ count: advancedTables.length }, "adding advanced detected tables");
+    for (const table of advancedTables) {
+      chunks.push({
+        content: table.content,
+        type: "table",
+        pageIndex: table.startPage,
+        metadata: {
+          detectionMethod: "coordinate-based",
+          confidence: table.confidence,
+          isCrossPage: table.isCrossPage,
+          rowCount: table.rowCount,
+          colCount: table.colCount,
+          boundingBox: table.boundingBox,
+        },
+      });
+      tableCount++;
+    }
+  }
   
   for (const para of paragraphs) {
     const trimmed = para.trim();
@@ -195,16 +243,28 @@ export async function parsePdf(buffer: Buffer): Promise<ParseResult> {
     // 检测表格
     if (isTableStructure(trimmed)) {
       const markdownTable = convertToMarkdownTable(trimmed);
-      chunks.push({
-        content: markdownTable,
-        type: "table",
-        metadata: { 
-          originalLength: trimmed.length,
-          convertedToMarkdown: true 
-        },
+      
+      // 检查是否与高级表格重复（简单去重：如果内容相似度很高则跳过）
+      const isDuplicate = advancedTables.some(t => {
+        const similarity = calculateSimilarity(t.content, markdownTable);
+        return similarity > 0.7;
       });
-      tableCount++;
-      log.debug({ tableIndex: tableCount }, "table detected and converted");
+      
+      if (!isDuplicate) {
+        chunks.push({
+          content: markdownTable,
+          type: "table",
+          metadata: { 
+            originalLength: trimmed.length,
+            convertedToMarkdown: true,
+            detectionMethod: "text-based",
+          },
+        });
+        tableCount++;
+        log.debug({ tableIndex: tableCount }, "table detected and converted");
+      } else {
+        log.debug("skipping duplicate table (already detected by advanced method)");
+      }
     } 
     // 检测标题
     else if (isHeading(trimmed)) {
@@ -242,6 +302,7 @@ export async function parsePdf(buffer: Buffer): Promise<ParseResult> {
   log.info({ 
     chunkCount: chunks.length, 
     tableCount,
+    advancedTableCount: advancedTables.length,
     metadata 
   }, "document structure analysis complete");
   
