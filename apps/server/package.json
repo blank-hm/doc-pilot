@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "dotenv -e ../../.env -- tsx watch src/index.ts",
-    "build": "tsup src/index.ts --format esm --dts",
+    "build": "tsup src/index.ts --format esm",
     "start": "node dist/index.js",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
@@ -20,7 +20,11 @@
     "@hono/node-server": "^1.13.0",
     "@prisma/adapter-pg": "^7",
     "@prisma/client": "^7.10.0",
+    "@types/bcryptjs": "^3.0.0",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.0.0",
+    "@types/pdf-parse": "^1.1.4",
+    "@types/pg": "^8.23.1",
     "bcryptjs": "^3.0.3",
     "dotenv": "^16.4.0",
     "dotenv-cli": "^11.0.0",
@@ -38,10 +42,6 @@
     "tsup": "^8.3.0"
   },
   "devDependencies": {
-    "@types/bcryptjs": "^3.0.0",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/pdf-parse": "^1.1.4",
-    "@types/pg": "^8.23.1",
     "tsx": "^4.19.0",
     "typescript": "^5.5.0",
     "vitest": "^2.1.0"
