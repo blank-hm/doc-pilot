@@ -1,0 +1,56 @@
+# Render 部署配置
+# 文档：https://render.com/docs/blueprint-spec
+
+services:
+  # 后端 API 服务
+  - type: web
+    name: doc-pilot-server
+    env: node
+    rootDir: apps/server
+    buildCommand: pnpm install --frozen-lockfile && pnpm run db:generate && pnpm run build
+    startCommand: node dist/index.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: EMBEDDING_API_KEY
+        sync: false
+      - key: EMBEDDING_BASE_URL
+        sync: false
+      - key: EMBEDDING_MODEL
+        value: BAAI/bge-m3
+      - key: EMBEDDING_DIMENSIONS
+        value: "1024"
+      - key: SILICONFLOW_API_KEY
+        sync: false
+      - key: SILICONFLOW_BASE_URL
+        value: https://api.siliconflow.cn/v1
+      - key: SILICONFLOW_CHAT_MODEL
+        value: Qwen/Qwen2.5-7B-Instruct
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: DEEPSEEK_BASE_URL
+        value: https://api.deepseek.com
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: GEMINI_CHAT_MODEL
+        value: gemini-flash-latest
+      - key: DEFAULT_PROVIDER
+        value: siliconflow
+      - key: LLM_MAX_RETRIES
+        value: "3"
+      - key: LLM_RETRY_BASE_DELAY_MS
+        value: "500"
+      - key: LLM_RETRY_MAX_DELAY_MS
+        value: "8000"
+      - key: PORT
+        value: "4000"
+      - key: NEXT_PUBLIC_SERVER_URL
+        sync: false
+    plan: free
+    autoDeploy: true
