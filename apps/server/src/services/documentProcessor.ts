@@ -1,6 +1,6 @@
 import { prisma } from "../db/client.js";
-import { parseDocument } from "../pipeline/pdfParser.js";
-import { splitText } from "../pipeline/textSplitter.js";
+import { parseDocumentStructured } from "../pipeline/pdfParser.js";
+import { splitStructuredChunks } from "../pipeline/textSplitter.js";
 import { generateEmbeddings } from "./embeddingService.js";
 import { storeEmbeddingsBatch } from "../pipeline/vectorStore.js";
 import { createChildLogger } from "../lib/logger.js";
@@ -26,18 +26,22 @@ export async function processDocument(
   const docLog = log.child({ documentId });
   try {
     docLog.info({ fileType }, "parsing document");
-    const text = await parseDocument(buffer, fileType);
-    docLog.info({ textLength: text.length }, "document parsed");
+    const parseResult = await parseDocumentStructured(buffer, fileType);
+    docLog.info({ 
+      textLength: parseResult.text.length,
+      chunkCount: parseResult.chunks.length,
+      tableCount: parseResult.metadata.tableCount,
+    }, "document parsed with structure detection");
 
-    docLog.info("splitting text into chunks");
-    const chunks = splitText(text);
+    docLog.info("splitting structured chunks (tables protected)");
+    const chunks = splitStructuredChunks(parseResult.chunks);
     docLog.info({ chunkCount: chunks.length }, "text split complete");
 
     if (chunks.length === 0) {
-      const errorMsg = text.length === 0 
+      const errorMsg = parseResult.text.length === 0 
         ? "PDF 解析后未提取到文本内容。可能是扫描版 PDF（图片格式），请上传文本型 PDF 文件。"
         : "文档分片后结果为空，请检查文档内容是否有效。";
-      docLog.warn({ textLength: text.length, errorMsg }, "no chunks generated from document");
+      docLog.warn({ textLength: parseResult.text.length, errorMsg }, "no chunks generated from document");
       await prisma.document.update({
         where: { id: documentId },
         data: { 
@@ -76,6 +80,10 @@ export async function processDocument(
             documentId,
             content: chunk.content,
             chunkIndex: chunk.index,
+            metadata: chunk.metadata || chunk.type ? {
+              type: chunk.type,
+              ...chunk.metadata,
+            } : undefined,
           })),
         });
 
@@ -110,7 +118,10 @@ export async function processDocument(
       { timeout: 60_000, maxWait: 10_000 }
     );
 
-    docLog.info({ chunkCount: chunks.length }, "document processing complete");
+    docLog.info({ 
+      chunkCount: chunks.length,
+      tableCount: parseResult.metadata.tableCount,
+    }, "document processing complete");
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     docLog.error({ err: error, errorMessage }, "failed to process document");

@@ -1,26 +1,359 @@
 import pdfParse from "pdf-parse";
+import { createChildLogger } from "../lib/logger.js";
 
-/**
- * 解析 PDF buffer 以提取文本内容
- */
-export async function parsePdf(buffer: Buffer): Promise<string> {
-  const data = await pdfParse(buffer);
-  return data.text;
+const log = createChildLogger("pdfParser");
+
+/** 文档块类型 */
+export type ChunkType = "text" | "table" | "heading" | "list";
+
+/** 解析后的文档块 */
+export interface ParsedChunk {
+  content: string;
+  type: ChunkType;
+  pageIndex?: number;
+  metadata?: Record<string, unknown>;
+}
+
+/** 文档元数据 */
+export interface DocumentMetadata {
+  totalPages?: number;
+  title?: string;
+  author?: string;
+  createdAt?: string;
+  hasTables: boolean;
+  tableCount: number;
+}
+
+/** 解析结果 */
+export interface ParseResult {
+  text: string;
+  chunks: ParsedChunk[];
+  metadata: DocumentMetadata;
 }
 
 /**
- * 从不同文件类型中解析文本内容
+ * 检测文本块是否为表格结构
+ * 
+ * 表格特征：
+ * 1. 包含多行，每行有相似的分隔符（制表符、多个空格、|）
+ * 2. 列数一致
+ * 3. 至少有 2 行 2 列
+ */
+function isTableStructure(text: string): boolean {
+  const lines = text.split("\n").filter(l => l.trim().length > 0);
+  
+  // 至少需要 2 行
+  if (lines.length < 2) return false;
+  
+  // 检测常见的表格分隔符模式
+  const hasPipeSeparator = lines.some(l => /\|.*\|/.test(l));
+  const hasTabSeparator = lines.some(l => /\t/.test(l));
+  const hasMultiSpaceSeparator = lines.some(l => /\s{3,}/.test(l));
+  
+  if (!hasPipeSeparator && !hasTabSeparator && !hasMultiSpaceSeparator) {
+    return false;
+  }
+  
+  // 尝试解析为表格结构
+  const tableRows: string[][] = [];
+  let maxCols = 0;
+  
+  for (const line of lines) {
+    let cells: string[];
+    
+    if (hasPipeSeparator) {
+      // Markdown 或 ASCII 表格
+      cells = line.split("|").map(c => c.trim()).filter(c => c.length > 0);
+    } else if (hasTabSeparator) {
+      // TSV 格式
+      cells = line.split("\t").map(c => c.trim());
+    } else {
+      // 多空格分隔
+      cells = line.split(/\s{3,}/).map(c => c.trim());
+    }
+    
+    if (cells.length > 0) {
+      tableRows.push(cells);
+      maxCols = Math.max(maxCols, cells.length);
+    }
+  }
+  
+  // 至少需要 2 列 2 行才认为是表格
+  return maxCols >= 2 && tableRows.length >= 2;
+}
+
+/**
+ * 将文本块转换为 Markdown 表格格式
+ */
+function convertToMarkdownTable(text: string): string {
+  const lines = text.split("\n").filter(l => l.trim().length > 0);
+  const tableRows: string[][] = [];
+  
+  // 检测分隔符类型
+  const hasPipeSeparator = lines.some(l => /\|.*\|/.test(l));
+  const hasTabSeparator = lines.some(l => /\t/.test(l));
+  
+  for (const line of lines) {
+    let cells: string[];
+    
+    if (hasPipeSeparator) {
+      cells = line.split("|").map(c => c.trim()).filter(c => c.length > 0);
+    } else if (hasTabSeparator) {
+      cells = line.split("\t").map(c => c.trim());
+    } else {
+      cells = line.split(/\s{3,}/).map(c => c.trim());
+    }
+    
+    if (cells.length > 0) {
+      tableRows.push(cells);
+    }
+  }
+  
+  if (tableRows.length === 0) return text;
+  
+  // 统一列数（用空字符串填充）
+  const maxCols = Math.max(...tableRows.map(r => r.length));
+  const normalizedRows = tableRows.map(r => {
+    while (r.length < maxCols) r.push("");
+    return r;
+  });
+  
+  // 生成 Markdown 表格
+  const result: string[] = [];
+  
+  // 表头
+  result.push("| " + normalizedRows[0].join(" | ") + " |");
+  
+  // 分隔行
+  result.push("| " + normalizedRows[0].map(() => "---").join(" | ") + " |");
+  
+  // 数据行
+  for (let i = 1; i < normalizedRows.length; i++) {
+    result.push("| " + normalizedRows[i].join(" | ") + " |");
+  }
+  
+  return result.join("\n");
+}
+
+/**
+ * 检测是否为标题
+ */
+function isHeading(line: string): boolean {
+  // Markdown 标题格式
+  if (/^#{1,6}\s/.test(line)) return true;
+  
+  // 全大写且长度适中（可能是标题）
+  if (line.length < 100 && line === line.toUpperCase() && /[A-Z]/.test(line)) {
+    return true;
+  }
+  
+  // 短行且后面跟着空行（可能是标题）
+  if (line.length < 50 && !line.endsWith(".") && !line.endsWith("。")) {
+    return false; // 需要上下文判断
+  }
+  
+  return false;
+}
+
+/**
+ * 检测是否为列表项
+ */
+function isListItem(line: string): boolean {
+  // 无序列表
+  if (/^[\s]*[-*+]\s/.test(line)) return true;
+  
+  // 有序列表
+  if (/^[\s]*\d+[.)]\s/.test(line)) return true;
+  
+  // 项目符号
+  if (/^[\s]*[•●○■□▪▫]/.test(line)) return true;
+  
+  return false;
+}
+
+/**
+ * 解析 PDF buffer 并提取结构化内容
+ */
+export async function parsePdf(buffer: Buffer): Promise<ParseResult> {
+  const data = await pdfParse(buffer);
+  const fullText = data.text;
+  
+  log.info({ 
+    textLength: fullText.length, 
+    pageCount: data.numpages 
+  }, "PDF parsed, analyzing structure");
+  
+  // 按段落分割（双换行）
+  const paragraphs = fullText.split(/\n\s*\n/).filter(p => p.trim().length > 0);
+  
+  const chunks: ParsedChunk[] = [];
+  let tableCount = 0;
+  
+  for (const para of paragraphs) {
+    const trimmed = para.trim();
+    
+    // 检测表格
+    if (isTableStructure(trimmed)) {
+      const markdownTable = convertToMarkdownTable(trimmed);
+      chunks.push({
+        content: markdownTable,
+        type: "table",
+        metadata: { 
+          originalLength: trimmed.length,
+          convertedToMarkdown: true 
+        },
+      });
+      tableCount++;
+      log.debug({ tableIndex: tableCount }, "table detected and converted");
+    } 
+    // 检测标题
+    else if (isHeading(trimmed)) {
+      chunks.push({
+        content: trimmed,
+        type: "heading",
+      });
+    } 
+    // 检测列表
+    else if (trimmed.split("\n").some(isListItem)) {
+      chunks.push({
+        content: trimmed,
+        type: "list",
+      });
+    } 
+    // 普通文本
+    else {
+      chunks.push({
+        content: trimmed,
+        type: "text",
+      });
+    }
+  }
+  
+  // 提取元数据
+  const metadata: DocumentMetadata = {
+    totalPages: data.numpages,
+    title: data.info?.Title || undefined,
+    author: data.info?.Author || undefined,
+    createdAt: data.info?.CreationDate || undefined,
+    hasTables: tableCount > 0,
+    tableCount,
+  };
+  
+  log.info({ 
+    chunkCount: chunks.length, 
+    tableCount,
+    metadata 
+  }, "document structure analysis complete");
+  
+  return {
+    text: fullText,
+    chunks,
+    metadata,
+  };
+}
+
+/**
+ * 分析纯文本/Markdown 内容的结构
+ */
+function analyzeTextStructure(text: string): ParseResult {
+  // 按段落分割（双换行）
+  const paragraphs = text.split(/\n\s*\n/).filter(p => p.trim().length > 0);
+  
+  const chunks: ParsedChunk[] = [];
+  let tableCount = 0;
+  
+  for (const para of paragraphs) {
+    const trimmed = para.trim();
+    
+    // 检测表格
+    if (isTableStructure(trimmed)) {
+      const markdownTable = convertToMarkdownTable(trimmed);
+      chunks.push({
+        content: markdownTable,
+        type: "table",
+        metadata: { 
+          originalLength: trimmed.length,
+          convertedToMarkdown: true 
+        },
+      });
+      tableCount++;
+      log.debug({ tableIndex: tableCount }, "table detected in text/markdown");
+    } 
+    // 检测标题
+    else if (isHeading(trimmed)) {
+      chunks.push({
+        content: trimmed,
+        type: "heading",
+      });
+    } 
+    // 检测列表
+    else if (trimmed.split("\n").some(isListItem)) {
+      chunks.push({
+        content: trimmed,
+        type: "list",
+      });
+    } 
+    // 普通文本
+    else {
+      chunks.push({
+        content: trimmed,
+        type: "text",
+      });
+    }
+  }
+  
+  const metadata: DocumentMetadata = {
+    hasTables: tableCount > 0,
+    tableCount,
+  };
+  
+  log.info({ 
+    chunkCount: chunks.length, 
+    tableCount,
+  }, "text/markdown structure analysis complete");
+  
+  return {
+    text,
+    chunks,
+    metadata,
+  };
+}
+
+/**
+ * 从不同文件类型中解析文本内容（向后兼容）
  */
 export async function parseDocument(
   buffer: Buffer,
   fileType: string
 ): Promise<string> {
   switch (fileType) {
-    case "application/pdf":
-      return parsePdf(buffer);
+    case "application/pdf": {
+      const result = await parsePdf(buffer);
+      return result.text;
+    }
     case "text/markdown":
     case "text/plain":
       return buffer.toString("utf-8");
+    default:
+      throw new Error(`Unsupported file type: ${fileType}`);
+  }
+}
+
+/**
+ * 从不同文件类型中解析结构化内容（新接口）
+ */
+export async function parseDocumentStructured(
+  buffer: Buffer,
+  fileType: string
+): Promise<ParseResult> {
+  switch (fileType) {
+    case "application/pdf":
+      return parsePdf(buffer);
+    case "text/markdown":
+    case "text/plain": {
+      const text = buffer.toString("utf-8");
+      return analyzeTextStructure(text);
+    }
     default:
       throw new Error(`Unsupported file type: ${fileType}`);
   }

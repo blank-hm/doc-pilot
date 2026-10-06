@@ -1,14 +1,18 @@
 import { CHUNK_SIZE, CHUNK_OVERLAP } from "@doc-pilot/shared";
+import type { ParsedChunk, ChunkType } from "./pdfParser.js";
 
 export interface TextChunk {
   content: string;
   index: number;
+  type?: ChunkType;
   metadata?: Record<string, unknown>;
 }
 
 /**
  * 使用递归字符切分策略将文本切分为 chunk。
  * 优先按段落切分，其次按句子，最后按字符。
+ * 
+ * 增强版：支持表格保护，避免跨行拆分导致语义丢失。
  */
 export function splitText(
   text: string,
@@ -89,4 +93,49 @@ export function splitText(
   }
 
   return chunks;
+}
+
+/**
+ * 基于预解析的结构化 chunk 进行分片。
+ * 表格类型的内容作为独立 chunk 不拆分，保留完整表结构。
+ * 
+ * @param parsedChunks 预解析的结构化块（来自 pdfParser）
+ * @param chunkSize 目标块大小
+ * @param chunkOverlap 块间重叠
+ */
+export function splitStructuredChunks(
+  parsedChunks: ParsedChunk[],
+  chunkSize: number = CHUNK_SIZE,
+  chunkOverlap: number = CHUNK_OVERLAP
+): TextChunk[] {
+  const result: TextChunk[] = [];
+  let currentIndex = 0;
+
+  for (const chunk of parsedChunks) {
+    // 表格类型：作为独立块，不拆分
+    if (chunk.type === "table") {
+      result.push({
+        content: chunk.content,
+        index: currentIndex++,
+        type: "table",
+        metadata: chunk.metadata,
+      });
+      continue;
+    }
+
+    // 其他类型：正常分片
+    const splitChunks = splitText(chunk.content, chunkSize, chunkOverlap);
+    
+    for (const sc of splitChunks) {
+      result.push({
+        content: sc.content,
+        index: currentIndex++,
+        type: chunk.type || "text",
+        metadata: chunk.metadata,
+      });
+    }
+  }
+
+  // 重新编号索引
+  return result.map((c, i) => ({ ...c, index: i }));
 }
