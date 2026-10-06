@@ -40,34 +40,41 @@ auth.post("/register", async (c) => {
   const passwordHash = await bcrypt.hash(password, 10);
 
   // 检查是否是第一个用户，如果是则设为管理员
-  const userCount = await prisma.user.count();
-  const role = userCount === 0 ? "admin" : "user";
+  try {
+    const userCount = await prisma.user.count();
+    const role = userCount === 0 ? "admin" : "user";
 
-  // 创建用户
-  const user = await prisma.user.create({
-    data: { email, name, passwordHash, role },
-  });
+    log.info({ userCount, assignedRole: role }, "creating user with role");
 
-  log.info({ userId: user.id, email, role }, "user registered");
+    // 创建用户
+    const user = await prisma.user.create({
+      data: { email, name, passwordHash, role },
+    });
 
-  // 生成 token
-  const token = generateToken({ userId: user.id, email: user.email });
+    log.info({ userId: user.id, email, role }, "user registered");
 
-  return c.json(
-    {
-      success: true,
-      data: {
-        token,
-        user: {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          role: user.role,
+    // 生成 token
+    const token = generateToken({ userId: user.id, email: user.email });
+
+    return c.json(
+      {
+        success: true,
+        data: {
+          token,
+          user: {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role,
+          },
         },
       },
-    },
-    201
-  );
+      201
+    );
+  } catch (error) {
+    log.error({ error, email }, "failed to create user");
+    throw error;
+  }
 });
 
 // ============================================================
