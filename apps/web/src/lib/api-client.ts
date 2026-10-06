@@ -86,6 +86,35 @@ export interface EvalRetrievalResponse {
   strategies?: EvalStrategyResult[];
 }
 
+// --- 切分策略 A/B 对比 ---
+export interface StrategyAnalysis {
+  strategy: "recursive" | "semantic";
+  chunkCount: number;
+  avgChunkSize: number;
+  minChunkSize: number;
+  maxChunkSize: number;
+  avgTokens: number;
+  avgSimilarity: number | null;
+  minSimilarity: number | null;
+  chunkSizes: number[];
+  distribution: { range: string; count: number }[];
+}
+
+export interface SemanticDetail {
+  sentences: string[];
+  similarities: number[];
+  splitPoints: number[];
+}
+
+export interface ChunkCompareResult {
+  documentId: string;
+  filename: string;
+  totalChars: number;
+  totalSentences: number;
+  strategies: [StrategyAnalysis, StrategyAnalysis];
+  semanticDetail: SemanticDetail | null;
+}
+
 // --- 文档分块类型 ---
 export interface ChunkDetail {
   id: string;
@@ -257,6 +286,13 @@ export const apiClient = {
     request<EvalMetricsResponse>("/api/eval/metrics", {
       method: "POST",
       body: JSON.stringify(params),
+    }),
+
+  // 切分策略 A/B 对比
+  compareChunkStrategies: (documentId: string) =>
+    request<ChunkCompareResult>("/api/eval/chunk-compare", {
+      method: "POST",
+      body: JSON.stringify({ documentId }),
     }),
 
   // 消息反馈

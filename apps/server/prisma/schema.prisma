@@ -29,6 +29,7 @@ model Document {
   fileSize        Int
   status          String         @default("processing") @db.VarChar(50)
   errorMessage    String?        @map("error_message") @db.VarChar(500)
+  splitStrategy   String         @default("recursive") @map("split_strategy") @db.VarChar(50)
   chunkCount      Int            @default(0) @map("chunk_count")
   createdAt       DateTime       @default(now()) @map("created_at")
   updatedAt       DateTime       @updatedAt @map("updated_at")

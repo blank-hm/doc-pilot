@@ -5,7 +5,9 @@ import { createChildLogger } from "../lib/logger.js";
 import {
   SUPPORTED_FILE_TYPES,
   MAX_FILE_SIZE,
+  SPLIT_STRATEGIES,
   type Document,
+  type SplitStrategy,
 } from "@doc-pilot/shared";
 
 const log = createChildLogger("documents-route");
@@ -32,6 +34,7 @@ documents.get("/", async (c) => {
     fileSize: doc.fileSize,
     status: doc.status as Document["status"],
     errorMessage: doc.errorMessage,
+    splitStrategy: doc.splitStrategy as SplitStrategy,
     chunkCount: doc.chunkCount,
     createdAt: doc.createdAt.toISOString(),
   }));
@@ -44,9 +47,19 @@ documents.post("/upload", async (c) => {
   const body = await c.req.parseBody();
   const file = body["file"] as File;
   const knowledgeBaseId = body["knowledgeBaseId"] as string;
+  const splitStrategy = (body["splitStrategy"] as string) || SPLIT_STRATEGIES.RECURSIVE;
 
   if (!file || !knowledgeBaseId) {
     return c.json({ success: false, error: "file and knowledgeBaseId are required" }, 400);
+  }
+
+  // 校验切分策略
+  const validStrategies = Object.values(SPLIT_STRATEGIES);
+  if (!validStrategies.includes(splitStrategy as any)) {
+    return c.json(
+      { success: false, error: `Invalid splitStrategy: ${splitStrategy}. Must be one of: ${validStrategies.join(", ")}` },
+      400
+    );
   }
 
   // 校验文件类型：仅允许 PDF / Markdown / 纯文本（与 parseDocument 支持范围一致）
@@ -76,6 +89,7 @@ documents.post("/upload", async (c) => {
       fileType: file.type,
       fileSize: file.size,
       status: "processing",
+      splitStrategy,
     },
   });
 
@@ -84,7 +98,7 @@ documents.post("/upload", async (c) => {
   const buffer = Buffer.from(arrayBuffer);
 
   // 异步处理（不阻塞响应）
-  processDocument(doc.id, buffer, file.type).catch((err) =>
+  processDocument(doc.id, buffer, file.type, splitStrategy as SplitStrategy).catch((err) =>
     log.error({ err, documentId: doc.id }, "async document processing failed")
   );
 
@@ -96,6 +110,7 @@ documents.post("/upload", async (c) => {
     fileSize: doc.fileSize,
     status: doc.status as Document["status"],
     errorMessage: doc.errorMessage,
+    splitStrategy: doc.splitStrategy as SplitStrategy,
     chunkCount: doc.chunkCount,
     createdAt: doc.createdAt.toISOString(),
   };

@@ -12,6 +12,7 @@ import { NavRail, type AppView } from "@/components/layout/NavRail";
 import { LogsDrawer } from "@/components/layout/LogsDrawer";
 import { RetrievalDashboard } from "@/components/eval/RetrievalDashboard";
 import { EvalMetricsPanel } from "@/components/eval/EvalMetricsPanel";
+import { SplitComparePanel } from "@/components/eval/SplitComparePanel";
 import { ChunkInspector } from "@/components/chunks/ChunkInspector";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
@@ -22,6 +23,7 @@ const VIEW_META: Record<AppView, { title: string; description: string }> = {
   chat: { title: "智能对话", description: "基于知识库内容的 RAG 问答" },
   documents: { title: "文档管理", description: "上传与维护知识库文档" },
   chunks: { title: "文档分块列表", description: "查看文档切分与向量索引详情" },
+  "split-compare": { title: "切分策略对比", description: "递归字符切分 vs 语义切分 A/B 对比分析" },
   review: { title: "检索评审看板", description: "检索质量与命中数据评审" },
   metrics: { title: "检索质量评估", description: "基于 golden set 的 Recall / MRR / nDCG 量化评估" },
 };
@@ -85,6 +87,8 @@ export default function Home() {
             <DocumentList knowledgeBaseId={currentKnowledgeBase.id} />
           ) : activeView === "chunks" ? (
             <ChunkInspector knowledgeBaseId={currentKnowledgeBase.id} />
+          ) : activeView === "split-compare" ? (
+            <SplitComparePanel knowledgeBaseId={currentKnowledgeBase.id} />
           ) : activeView === "review" ? (
             <RetrievalDashboard knowledgeBaseId={currentKnowledgeBase.id} />
           ) : (

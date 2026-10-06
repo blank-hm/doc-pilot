@@ -1,3 +1,5 @@
+import type { SplitStrategy } from "./constants.js";
+
 // ============================================================
 // Doc Pilot - 共享类型定义
 // ============================================================
@@ -26,6 +28,7 @@ export interface Document {
   fileSize: number;
   status: DocumentStatus;
   errorMessage?: string | null;
+  splitStrategy: SplitStrategy;
   chunkCount: number;
   createdAt: string;
 }

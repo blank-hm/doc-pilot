@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { generateEmbedding } from "../services/embeddingService.js";
+import { generateEmbedding, generateEmbeddings } from "../services/embeddingService.js";
 import {
   searchSimilar,
   searchKeyword,
@@ -18,6 +18,8 @@ import { providerManager } from "../providers/providerManager.js";
 import { recordLlmCall } from "../lib/observability.js";
 import {
   TOP_K,
+  CHUNK_SIZE,
+  CHUNK_OVERLAP,
   type EvalCase,
   type CreateEvalCaseInput,
   type EvalCaseResult,
@@ -25,6 +27,8 @@ import {
 } from "@doc-pilot/shared";
 import { prisma } from "../db/client.js";
 import { createChildLogger } from "../lib/logger.js";
+import { splitText } from "../pipeline/textSplitter.js";
+import { semanticSplit, analyzeSemanticSplit } from "../pipeline/semanticSplitter.js";
 
 const log = createChildLogger("eval");
 
@@ -559,5 +563,193 @@ evalRoutes.post("/metrics", async (c) => {
     );
   }
 });
+
+/* ================================================================== */
+/* 切分策略 A/B 对比：同一文档用两种策略切分，对比效果               */
+/* ================================================================== */
+
+/** 单个切分策略的分析结果 */
+interface StrategyAnalysis {
+  strategy: "recursive" | "semantic";
+  chunkCount: number;
+  avgChunkSize: number;
+  minChunkSize: number;
+  maxChunkSize: number;
+  avgTokens: number;
+  /** 语义切分专属：句子间平均相似度 */
+  avgSimilarity: number | null;
+  /** 语义切分专属：最小相似度 */
+  minSimilarity: number | null;
+  /** 各 chunk 的字符数 */
+  chunkSizes: number[];
+  /** 长度分布分桶 */
+  distribution: { range: string; count: number }[];
+}
+
+/** A/B 对比结果 */
+interface ChunkCompareResult {
+  documentId: string;
+  filename: string;
+  totalChars: number;
+  totalSentences: number;
+  strategies: [StrategyAnalysis, StrategyAnalysis];
+  /** 语义切分的详细相似度数据（用于可视化） */
+  semanticDetail: {
+    sentences: string[];
+    similarities: number[];
+    splitPoints: number[];
+  } | null;
+}
+
+/**
+ * POST /api/eval/chunk-compare
+ *
+ * 对某篇文档执行两种切分策略的 A/B 对比。
+ * body: { documentId: string }
+ *
+ * 返回两种策略的 chunk 数量、大小分布、语义相似度等对比数据。
+ */
+evalRoutes.post("/chunk-compare", async (c) => {
+  try {
+    const body = await c.req.json<{ documentId: string }>();
+    const { documentId } = body;
+    if (!documentId) {
+      return c.json(
+        { success: false, error: "documentId is required" },
+        400
+      );
+    }
+
+    // 读取文档及其 chunks
+    const doc = await prisma.document.findUnique({
+      where: { id: documentId },
+      select: { id: true, filename: true, status: true },
+    });
+    if (!doc) {
+      return c.json({ success: false, error: "Document not found" }, 404);
+    }
+
+    const existingChunks = await prisma.documentChunk.findMany({
+      where: { documentId },
+      orderBy: { chunkIndex: "asc" },
+      select: { content: true, chunkIndex: true },
+    });
+
+    if (existingChunks.length === 0) {
+      return c.json(
+        { success: false, error: "Document has no chunks" },
+        400
+      );
+    }
+
+    // 重建原始文本（按 chunk 顺序拼接）
+    const fullText = existingChunks.map((c) => c.content).join("\n\n");
+
+    log.info(
+      { documentId, textLength: fullText.length },
+      "starting chunk strategy comparison"
+    );
+
+    // --- 策略 1: 递归字符切分 ---
+    const recursiveChunks = splitText(fullText, CHUNK_SIZE, CHUNK_OVERLAP);
+    const recursiveSizes = recursiveChunks.map((c) => c.content.trim().length).filter((l) => l > 0);
+    const recursiveAnalysis = buildStrategyAnalysis("recursive", recursiveSizes);
+
+    // --- 策略 2: 语义切分 + 详细分析 ---
+    const semanticDetail = await analyzeSemanticSplit(fullText);
+    const semanticChunks = await semanticSplit(fullText);
+    const semanticSizes = semanticChunks.map((c) => c.content.trim().length).filter((l) => l > 0);
+    const semanticAnalysis = buildStrategyAnalysis("semantic", semanticSizes, {
+      avgSimilarity: semanticDetail.avgSimilarity,
+      minSimilarity: semanticDetail.minSimilarity,
+    });
+
+    const result: ChunkCompareResult = {
+      documentId: doc.id,
+      filename: doc.filename,
+      totalChars: fullText.length,
+      totalSentences: semanticDetail.sentences.length,
+      strategies: [recursiveAnalysis, semanticAnalysis],
+      semanticDetail: {
+        sentences: semanticDetail.sentences,
+        similarities: semanticDetail.similarities,
+        splitPoints: semanticDetail.splitPoints,
+      },
+    };
+
+    log.info(
+      {
+        documentId,
+        recursiveChunks: recursiveAnalysis.chunkCount,
+        semanticChunks: semanticAnalysis.chunkCount,
+      },
+      "chunk comparison complete"
+    );
+
+    return c.json({ success: true, data: result });
+  } catch (err) {
+    log.error({ err }, "chunk compare failed");
+    return c.json(
+      { success: false, error: err instanceof Error ? err.message : "Chunk compare failed" },
+      500
+    );
+  }
+});
+
+/** 构建单个策略的分析结果 */
+function buildStrategyAnalysis(
+  strategy: "recursive" | "semantic",
+  chunkSizes: number[],
+  semanticStats?: { avgSimilarity: number; minSimilarity: number }
+): StrategyAnalysis {
+  if (chunkSizes.length === 0) {
+    return {
+      strategy,
+      chunkCount: 0,
+      avgChunkSize: 0,
+      minChunkSize: 0,
+      maxChunkSize: 0,
+      avgTokens: 0,
+      avgSimilarity: semanticStats?.avgSimilarity ?? null,
+      minSimilarity: semanticStats?.minSimilarity ?? null,
+      chunkSizes: [],
+      distribution: [],
+    };
+  }
+
+  const totalChars = chunkSizes.reduce((a, b) => a + b, 0);
+  const avgChunkSize = Math.round(totalChars / chunkSizes.length);
+
+  // 估算 token（中日韩约 1 token/字，拉丁约 1 token/4 字符）
+  const avgTokens = Math.round(avgChunkSize * 0.7); // 粗略估算
+
+  // 长度分布分桶
+  const buckets = [0, 100, 200, 300, 400, 500, 600, 800, 1000, Infinity];
+  const distribution: { range: string; count: number }[] = [];
+  for (let i = 0; i < buckets.length - 1; i++) {
+    const count = chunkSizes.filter(
+      (len) => len >= buckets[i] && len < buckets[i + 1]
+    ).length;
+    if (count > 0 || i < 6) {
+      distribution.push({
+        range: buckets[i + 1] === Infinity ? `${buckets[i]}+` : `${buckets[i]}-${buckets[i + 1]}`,
+        count,
+      });
+    }
+  }
+
+  return {
+    strategy,
+    chunkCount: chunkSizes.length,
+    avgChunkSize,
+    minChunkSize: Math.min(...chunkSizes),
+    maxChunkSize: Math.max(...chunkSizes),
+    avgTokens,
+    avgSimilarity: semanticStats?.avgSimilarity ?? null,
+    minSimilarity: semanticStats?.minSimilarity ?? null,
+    chunkSizes,
+    distribution,
+  };
+}
 
 export default evalRoutes;

@@ -1,16 +1,18 @@
 import { prisma } from "../db/client.js";
 import { parseDocumentStructured } from "../pipeline/pdfParser.js";
 import { splitStructuredChunks } from "../pipeline/textSplitter.js";
+import { semanticSplit } from "../pipeline/semanticSplitter.js";
 import { generateEmbeddings } from "./embeddingService.js";
 import { storeEmbeddingsBatch } from "../pipeline/vectorStore.js";
 import { createChildLogger } from "../lib/logger.js";
+import type { SplitStrategy } from "@doc-pilot/shared";
 
 const log = createChildLogger("documentProcessor");
 
 /**
  * 处理已上传的文档：
  * 1. 从文件 buffer 解析内容
- * 2. 切分为多个 chunk
+ * 2. 按指定策略切分为多个 chunk（recursive 或 semantic）
  * 3. 为每个 chunk 生成 embedding
  * 4. 在单个事务内批量写入 chunk 与 embedding，并置为 ready
  *
@@ -21,9 +23,10 @@ const log = createChildLogger("documentProcessor");
 export async function processDocument(
   documentId: string,
   buffer: Buffer,
-  fileType: string
+  fileType: string,
+  splitStrategy: SplitStrategy = "recursive"
 ): Promise<void> {
-  const docLog = log.child({ documentId });
+  const docLog = log.child({ documentId, splitStrategy });
   try {
     docLog.info({ fileType }, "parsing document");
     const parseResult = await parseDocumentStructured(buffer, fileType);
@@ -33,8 +36,22 @@ export async function processDocument(
       tableCount: parseResult.metadata.tableCount,
     }, "document parsed with structure detection");
 
-    docLog.info("splitting structured chunks (tables protected)");
-    const chunks = splitStructuredChunks(parseResult.chunks);
+    // 根据策略选择切分方式
+    let chunks;
+    if (splitStrategy === "semantic") {
+      docLog.info("splitting with semantic strategy (embedding-based)");
+      // 语义切分：对全文进行 embedding 相似度分析后切分
+      const semanticChunks = await semanticSplit(parseResult.text);
+      // 为语义 chunk 标注类型（默认 text，因为语义切分不支持结构感知）
+      chunks = semanticChunks.map((c) => ({
+        ...c,
+        type: "text" as const,
+        metadata: { splitStrategy: "semantic" },
+      }));
+    } else {
+      docLog.info("splitting with recursive strategy (tables protected)");
+      chunks = splitStructuredChunks(parseResult.chunks);
+    }
     docLog.info({ chunkCount: chunks.length }, "text split complete");
 
     if (chunks.length === 0) {
@@ -111,6 +128,7 @@ export async function processDocument(
           data: {
             status: "ready",
             chunkCount: chunks.length,
+            splitStrategy,
           },
         });
       },

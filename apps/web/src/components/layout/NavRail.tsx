@@ -17,15 +17,17 @@ import {
   Gauge,
   ScrollText,
   Sparkles,
+  GitCompare,
 } from "lucide-react";
 
-export type AppView = "chat" | "documents" | "chunks" | "review" | "metrics";
+export type AppView = "chat" | "documents" | "chunks" | "review" | "metrics" | "split-compare";
 
 const NAV_ITEMS: { key: AppView; label: string; icon: typeof MessageSquare }[] =
   [
     { key: "chat", label: "智能对话", icon: MessageSquare },
     { key: "documents", label: "文档管理", icon: FileText },
     { key: "chunks", label: "文档分块列表", icon: Layers },
+    { key: "split-compare", label: "切分策略对比", icon: GitCompare },
     { key: "review", label: "检索评审看板", icon: BarChart3 },
     { key: "metrics", label: "检索质量评估", icon: Gauge },
   ];
