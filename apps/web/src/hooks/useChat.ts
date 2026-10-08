@@ -1,10 +1,18 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useChatStore } from "@/stores/chatStore";
 import { apiClient, SERVER_URL } from "@/lib/api-client";
 import { toast } from "@/stores/toastStore";
+
+/** 澄清请求数据结构 */
+export interface ClarificationRequest {
+  needsClarification: true;
+  originalQuery: string;
+  clarificationQuestions: string[];
+  missingInfo: string[];
+}
 
 export function useChat() {
   const {
@@ -23,9 +31,11 @@ export function useChat() {
 
   const abortRef = useRef<AbortController | null>(null);
   const queryClient = useQueryClient();
+  const [clarificationRequest, setClarificationRequest] = 
+    useState<ClarificationRequest | null>(null);
 
   const sendMessage = useCallback(
-    async (content: string) => {
+    async (content: string, skipClarification = false) => {
       if (!currentConversation || isStreaming) return;
 
       // 将用户消息添加到本地状态
@@ -51,11 +61,27 @@ export function useChat() {
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: content }),
+            body: JSON.stringify({ 
+              message: content,
+              skipClarification,
+            }),
           }
         );
 
         if (!res.ok) throw new Error("Failed to send message");
+
+        // 检查是否是澄清请求（JSON 响应）
+        const contentType = res.headers.get("content-type");
+        if (contentType?.includes("application/json")) {
+          const json = await res.json();
+          if (json.data?.needsClarification) {
+            // 移除刚添加的用户消息，等待澄清
+            setMessages(messages.filter((m) => m.id !== userMessage.id));
+            setClarificationRequest(json.data);
+            setIsStreaming(false);
+            return;
+          }
+        }
 
         const reader = res.body?.getReader();
         if (!reader) throw new Error("No response body");
@@ -175,7 +201,9 @@ export function useChat() {
     [
       currentConversation,
       isStreaming,
+      messages,
       addMessage,
+      setMessages,
       setIsStreaming,
       setStreamingContent,
       setStreamingSources,
@@ -183,6 +211,18 @@ export function useChat() {
       queryClient,
     ]
   );
+
+  const confirmClarification = useCallback(
+    (clarifiedQuery: string) => {
+      setClarificationRequest(null);
+      sendMessage(clarifiedQuery, true); // 跳过澄清，直接处理
+    },
+    [sendMessage]
+  );
+
+  const cancelClarification = useCallback(() => {
+    setClarificationRequest(null);
+  }, []);
 
   const loadMessages = useCallback(
     async (conversationId: string) => {
@@ -205,5 +245,8 @@ export function useChat() {
     streamingSources,
     sendMessage,
     loadMessages,
+    clarificationRequest,
+    confirmClarification,
+    cancelClarification,
   };
 }

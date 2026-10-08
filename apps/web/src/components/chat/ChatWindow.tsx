@@ -7,6 +7,7 @@ import { MessageBubble } from "./MessageBubble";
 import { StreamingText } from "./StreamingText";
 import { MessageInput } from "./MessageInput";
 import { ExportButton } from "./ExportButton";
+import { ClarificationDialog } from "./ClarificationDialog";
 import { Button } from "@/components/ui/button";
 import { Loader2, MessagesSquare } from "lucide-react";
 
@@ -24,6 +25,9 @@ export function ChatWindow() {
     streamingSources,
     sendMessage,
     loadMessages,
+    clarificationRequest,
+    confirmClarification,
+    cancelClarification,
   } = useChat();
   const { currentConversation } = useChatStore();
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -129,6 +133,19 @@ export function ChatWindow() {
 
       {/* 输入框 */}
       <MessageInput onSend={sendMessage} disabled={isStreaming} />
+
+      {/* 问题澄清弹窗 */}
+      {clarificationRequest && (
+        <ClarificationDialog
+          open={true}
+          onOpenChange={(open) => !open && cancelClarification()}
+          originalQuery={clarificationRequest.originalQuery}
+          clarificationQuestions={clarificationRequest.clarificationQuestions}
+          missingInfo={clarificationRequest.missingInfo}
+          onConfirm={confirmClarification}
+          onCancel={cancelClarification}
+        />
+      )}
     </div>
   );
 }

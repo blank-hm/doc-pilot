@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
 import { prisma } from "../db/client.js";
 import { streamChat, generateConversationTitle } from "../services/chatService.js";
+import { analyzeQuery } from "../services/queryClarifier.js";
 import { createChildLogger } from "../lib/logger.js";
 import type { Message, Conversation } from "@doc-pilot/shared";
 
@@ -89,10 +90,36 @@ chat.get("/conversations/:id/messages", async (c) => {
 // 发送消息并获取流式响应
 chat.post("/conversations/:id/messages", async (c) => {
   const conversationId = c.req.param("id");
-  const { message } = await c.req.json<{ message: string }>();
+  const { message, skipClarification } = await c.req.json<{ 
+    message: string;
+    skipClarification?: boolean;
+  }>();
 
   if (!message) {
     return c.json({ success: false, error: "message is required" }, 400);
+  }
+
+  // 如果不跳过澄清，先分析问题完整性
+  if (!skipClarification) {
+    try {
+      const clarification = await analyzeQuery(message);
+      
+      if (clarification.needsClarification) {
+        // 返回澄清请求给前端
+        return c.json({
+          success: true,
+          data: {
+            needsClarification: true,
+            originalQuery: clarification.originalQuery,
+            clarificationQuestions: clarification.clarificationQuestions,
+            missingInfo: clarification.missingInfo,
+          },
+        });
+      }
+    } catch (error) {
+      log.warn({ error }, "query clarification failed, proceeding with original query");
+      // 澄清失败时继续处理原问题
+    }
   }
 
   // 保存用户消息
