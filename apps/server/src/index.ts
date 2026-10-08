@@ -15,6 +15,7 @@ import { prisma } from "./db/client.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { setupErrorHandler } from "./middleware/error-handler.js";
 import { optionalAuthMiddleware, type AuthEnv } from "./middleware/auth.js";
+import { fileUploadMiddleware } from "./middleware/file-upload.js";
 import { logger } from "./lib/logger.js";
 
 const app = new Hono<AuthEnv>();
@@ -25,74 +26,45 @@ setupErrorHandler(app);
 // 中间件
 app.use("/*", cors());
 app.use("/*", optionalAuthMiddleware);
+
+// 文件上传中间件（必须在 requestLogger 之前，因为 requestLogger 会读取请求体）
+app.use("/api/documents/upload", fileUploadMiddleware);
+
 app.use("/*", requestLogger);
 
 /**
- * 获取或创建默认用户（过渡期方案）。
- * 认证系统上线前，使用默认系统用户保证现有功能不受影响。
+ * 健康检查
  */
-async function getOrCreateDefaultUser(): Promise<string> {
-  const defaultEmail = "system@doc-pilot.local";
-  let user = await prisma.user.findUnique({ where: { email: defaultEmail } });
-  if (!user) {
-    user = await prisma.user.create({
-      data: {
-        email: defaultEmail,
-        name: "系统用户",
-        passwordHash: "no-login",
-      },
-    });
-  }
-  return user.id;
-}
-
-// 路由
 app.route("/api/health", health);
-app.route("/api/documents", documents);
-app.route("/api/chat", chat);
-app.route("/api/config", config);
-app.route("/api/logs", logs);
-app.route("/api/eval", evalRoutes);
-app.route("/api/auth", auth);
-app.route("/api/agent", agent);
-app.route("/api/admin", admin);
 
-// 知识库增删改查
+/**
+ * 知识库 CRUD
+ */
 app.get("/api/knowledge-bases", async (c) => {
-  // 如果有认证用户，只返回该用户的知识库；否则返回所有
-  const userId = c.get("userId");
-  const where = userId ? { userId } : {};
-
-  const bases = await prisma.knowledgeBase.findMany({
-    where,
+  const kbs = await prisma.knowledgeBase.findMany({
     orderBy: { createdAt: "desc" },
   });
 
-  const mapped = bases.map((kb) => ({
+  const data = kbs.map((kb) => ({
     id: kb.id,
     name: kb.name,
     description: kb.description,
     createdAt: kb.createdAt.toISOString(),
   }));
 
-  return c.json({ success: true, data: mapped });
+  return c.json({ success: true, data });
 });
 
 app.post("/api/knowledge-bases", async (c) => {
-  const { name, description } = await c.req.json<{
-    name: string;
-    description?: string;
-  }>();
+  const body = await c.req.json();
+  const { name, description } = body;
 
   if (!name) {
     return c.json({ success: false, error: "name is required" }, 400);
   }
 
-  // 使用认证用户或默认系统用户
-  const userId = c.get("userId") || (await getOrCreateDefaultUser());
-
   const kb = await prisma.knowledgeBase.create({
-    data: { name, description, userId },
+    data: { name, description },
   });
 
   return c.json(
@@ -114,6 +86,46 @@ app.delete("/api/knowledge-bases/:id", async (c) => {
   await prisma.knowledgeBase.delete({ where: { id } });
   return c.json({ success: true });
 });
+
+/**
+ * 文档管理
+ */
+app.route("/api/documents", documents);
+
+/**
+ * 对话（RAG 检索 + LLM 生成）
+ */
+app.route("/api/chat", chat);
+
+/**
+ * 配置（前端运行时配置）
+ */
+app.route("/api/config", config);
+
+/**
+ * 日志查询
+ */
+app.route("/api/logs", logs);
+
+/**
+ * 评估系统
+ */
+app.route("/api/eval", evalRoutes);
+
+/**
+ * 认证
+ */
+app.route("/api/auth", auth);
+
+/**
+ * Agent 智能体
+ */
+app.route("/api/agent", agent);
+
+/**
+ * 管理员
+ */
+app.route("/api/admin", admin);
 
 // 启动服务器
 const port = parseInt(process.env.PORT || "4000", 10);

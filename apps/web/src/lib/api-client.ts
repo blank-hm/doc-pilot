@@ -214,8 +214,21 @@ export const apiClient = {
       body: formData,
     });
     if (!res.ok) {
+      // 先读取文本（stream 只能读一次）
       const errorText = await res.text();
-      throw new Error(errorText || `上传失败: ${res.status}`);
+      let errorMsg = errorText.trim() || `上传失败：${res.status}`;
+        
+      try {
+        // 尝试解析为 JSON 提取错误信息
+        const errorData = JSON.parse(errorText.trim());
+        if (errorData.error || errorData.message) {
+          errorMsg = errorData.error || errorData.message;
+        }
+      } catch {
+        // 不是 JSON，使用原始文本
+      }
+        
+      throw new Error(errorMsg);
     }
     return res.json();
   },

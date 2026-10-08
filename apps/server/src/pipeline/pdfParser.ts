@@ -57,16 +57,25 @@ function calculateSimilarity(str1: string, str2: string): number {
 function isTableStructure(text: string): boolean {
   const lines = text.split("\n").filter(l => l.trim().length > 0);
   
-  // 至少需要 2 行
-  if (lines.length < 2) return false;
+  // 至少需要 3 行才可能是表格
+  if (lines.length < 3) return false;
   
   // 检测常见的表格分隔符模式
   const hasPipeSeparator = lines.some(l => /\|.*\|/.test(l));
   const hasTabSeparator = lines.some(l => /\t/.test(l));
-  const hasMultiSpaceSeparator = lines.some(l => /\s{3,}/.test(l));
   
-  if (!hasPipeSeparator && !hasTabSeparator && !hasMultiSpaceSeparator) {
-    return false;
+  // 多空格分隔：浏览器打印 PDF 的对齐空格容易误触发，
+  // 要求至少一半的行都能解析出多列才算表格
+  if (!hasPipeSeparator && !hasTabSeparator) {
+    const multiSpaceLines = lines.filter(l => /\s{3,}/.test(l));
+    if (multiSpaceLines.length < lines.length * 0.5) return false;
+
+    const rows: string[][] = [];
+    for (const line of multiSpaceLines) {
+      const cells = line.split(/\s{3,}/).map(c => c.trim()).filter(c => c.length > 0);
+      if (cells.length >= 2) rows.push(cells);
+    }
+    return rows.length >= 3;
   }
   
   // 尝试解析为表格结构
@@ -77,14 +86,9 @@ function isTableStructure(text: string): boolean {
     let cells: string[];
     
     if (hasPipeSeparator) {
-      // Markdown 或 ASCII 表格
       cells = line.split("|").map(c => c.trim()).filter(c => c.length > 0);
-    } else if (hasTabSeparator) {
-      // TSV 格式
-      cells = line.split("\t").map(c => c.trim());
     } else {
-      // 多空格分隔
-      cells = line.split(/\s{3,}/).map(c => c.trim());
+      cells = line.split("\t").map(c => c.trim());
     }
     
     if (cells.length > 0) {
@@ -93,8 +97,8 @@ function isTableStructure(text: string): boolean {
     }
   }
   
-  // 至少需要 2 列 2 行才认为是表格
-  return maxCols >= 2 && tableRows.length >= 2;
+  // 至少需要 2 列 3 行才认为是表格
+  return maxCols >= 2 && tableRows.length >= 3;
 }
 
 /**
@@ -210,8 +214,12 @@ export async function parsePdf(buffer: Buffer): Promise<ParseResult> {
     log.warn({ err: error }, "advanced table detection failed, falling back to text-based detection");
   }
   
-  // 按段落分割（双换行）
-  const paragraphs = fullText.split(/\n\s*\n/).filter(p => p.trim().length > 0);
+  // 按段落分割：优先双换行，若整篇不到 2 段则退化为单换行
+  let paragraphs = fullText.split(/\n\s*\n/).filter(p => p.trim().length > 0);
+  if (paragraphs.length <= 1 && fullText.includes("\n")) {
+    paragraphs = fullText.split(/\n/).filter(p => p.trim().length > 0);
+    log.info({ paragraphCount: paragraphs.length }, "fell back to single-newline splitting");
+  }
   
   const chunks: ParsedChunk[] = [];
   let tableCount = 0;
@@ -263,7 +271,9 @@ export async function parsePdf(buffer: Buffer): Promise<ParseResult> {
         tableCount++;
         log.debug({ tableIndex: tableCount }, "table detected and converted");
       } else {
-        log.debug("skipping duplicate table (already detected by advanced method)");
+        // 与高级表格去重后，降级为普通文本而非丢弃
+        chunks.push({ content: trimmed, type: "text" });
+        log.debug("deduplicated table, falling back to text");
       }
     } 
     // 检测标题

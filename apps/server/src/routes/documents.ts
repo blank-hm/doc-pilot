@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { prisma } from "../db/client.js";
 import { processDocument } from "../services/documentProcessor.js";
 import { createChildLogger } from "../lib/logger.js";
+import { detectScannedPdf } from "../pipeline/pdfScannerDetector.js";
+import { type FileUploadEnv } from "../middleware/file-upload.js";
 import {
   SUPPORTED_FILE_TYPES,
   MAX_FILE_SIZE,
@@ -12,7 +14,7 @@ import {
 
 const log = createChildLogger("documents-route");
 
-const documents = new Hono();
+const documents = new Hono<FileUploadEnv>();
 
 // 列出某个知识库的文档
 documents.get("/", async (c) => {
@@ -44,14 +46,34 @@ documents.get("/", async (c) => {
 
 // 上传并处理文档
 documents.post("/upload", async (c) => {
-  const body = await c.req.parseBody();
-  const file = body["file"] as File;
-  const knowledgeBaseId = body["knowledgeBaseId"] as string;
-  const splitStrategy = (body["splitStrategy"] as string) || SPLIT_STRATEGIES.RECURSIVE;
+  // 从中间件获取文件数据和表单字段
+  const fileData = c.get("fileData") as {
+    buffer: Buffer;
+    originalName: string;
+    mimeType: string;
+    size: number;
+  } | undefined;
 
-  if (!file || !knowledgeBaseId) {
+  const uploadFields = c.get("uploadFields") as {
+    knowledgeBaseId: string;
+    splitStrategy: string;
+  } | undefined;
+
+  const knowledgeBaseId = uploadFields?.knowledgeBaseId;
+  const splitStrategy = uploadFields?.splitStrategy || SPLIT_STRATEGIES.RECURSIVE;
+
+  if (!fileData || !knowledgeBaseId) {
     return c.json({ success: false, error: "file and knowledgeBaseId are required" }, 400);
   }
+
+  const buffer = fileData.buffer;
+
+  // 构造 file 对象用于后续处理
+  const file = {
+    name: fileData.originalName,
+    type: fileData.mimeType,
+    size: fileData.size,
+  } as File;
 
   // 校验切分策略
   const validStrategies = Object.values(SPLIT_STRATEGIES);
@@ -71,6 +93,8 @@ documents.post("/upload", async (c) => {
     txt: "text/plain",
   };
   const effectiveType = file.type || (ext ? mimeFromExt[ext] : "") || "";
+  
+  log.info({ fileName: file.name, fileType: file.type, ext, effectiveType }, "file type check");
 
   if (!(SUPPORTED_FILE_TYPES as readonly string[]).includes(effectiveType)) {
     return c.json(
@@ -90,6 +114,35 @@ documents.post("/upload", async (c) => {
     );
   }
 
+  log.info({ 
+    fileName: file.name, 
+    fileSize: file.size, 
+    bufferLength: buffer.length,
+    headerHex: buffer.slice(0, 10).toString("hex")
+  }, "file converted to buffer");
+
+  // PDF 扫描件检测：浏览器导出的 PDF 可能是扫描件（纯图片），暂不支持
+  // 只有高置信度（>= 0.9）才拒绝，避免误判浏览器打印的 PDF
+  if (effectiveType === "application/pdf") {
+    log.info({ fileSize: buffer.length, fileName: file.name }, "starting PDF scan detection");
+    const scanResult = await detectScannedPdf(buffer);
+    log.info({ scanResult }, "PDF scan detection result");
+    if (scanResult.confidence >= 0.9) {
+      log.warn(
+        { filename: file.name, confidence: scanResult.confidence, reason: scanResult.reason },
+        "scanned PDF detected, rejecting"
+      );
+      return c.json(
+        {
+          success: false,
+          error: `暂不支持扫描件 PDF：${scanResult.reason}。请使用包含可提取文本的 PDF 文件。`,
+          isScanned: true,
+        },
+        415
+      );
+    }
+  }
+
   // 创建文档记录
   const doc = await prisma.document.create({
     data: {
@@ -101,10 +154,6 @@ documents.post("/upload", async (c) => {
       splitStrategy,
     },
   });
-
-  // 将文件转换为 buffer
-  const arrayBuffer = await file.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
 
   // 异步处理（不阻塞响应）
   processDocument(doc.id, buffer, effectiveType, splitStrategy as SplitStrategy).catch((err) =>
