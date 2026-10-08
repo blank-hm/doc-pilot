@@ -63,9 +63,18 @@ documents.post("/upload", async (c) => {
   }
 
   // 校验文件类型：仅允许 PDF / Markdown / 纯文本（与 parseDocument 支持范围一致）
-  if (!(SUPPORTED_FILE_TYPES as readonly string[]).includes(file.type)) {
+  // 浏览器打印导出的 PDF 可能 file.type 为空，根据扩展名做 fallback
+  const ext = file.name.split(".").pop()?.toLowerCase();
+  const mimeFromExt: Record<string, string> = {
+    pdf: "application/pdf",
+    md: "text/markdown",
+    txt: "text/plain",
+  };
+  const effectiveType = file.type || (ext ? mimeFromExt[ext] : "") || "";
+
+  if (!(SUPPORTED_FILE_TYPES as readonly string[]).includes(effectiveType)) {
     return c.json(
-      { success: false, error: `Unsupported file type: ${file.type || "unknown"}` },
+      { success: false, error: `Unsupported file type: ${effectiveType || "unknown"}（${file.name}）` },
       415
     );
   }
@@ -86,7 +95,7 @@ documents.post("/upload", async (c) => {
     data: {
       knowledgeBaseId,
       filename: file.name,
-      fileType: file.type,
+      fileType: effectiveType,
       fileSize: file.size,
       status: "processing",
       splitStrategy,
@@ -98,7 +107,7 @@ documents.post("/upload", async (c) => {
   const buffer = Buffer.from(arrayBuffer);
 
   // 异步处理（不阻塞响应）
-  processDocument(doc.id, buffer, file.type, splitStrategy as SplitStrategy).catch((err) =>
+  processDocument(doc.id, buffer, effectiveType, splitStrategy as SplitStrategy).catch((err) =>
     log.error({ err, documentId: doc.id }, "async document processing failed")
   );
 

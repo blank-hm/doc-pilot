@@ -208,11 +208,17 @@ export const apiClient = {
   getDocuments: (knowledgeBaseId: string) =>
     request(`/api/documents?knowledgeBaseId=${knowledgeBaseId}`),
 
-  uploadDocument: (formData: FormData) =>
-    fetch(`${SERVER_URL}/api/documents/upload`, {
+  uploadDocument: async (formData: FormData) => {
+    const res = await fetch(`${SERVER_URL}/api/documents/upload`, {
       method: "POST",
       body: formData,
-    }).then((res) => res.json()),
+    });
+    if (!res.ok) {
+      const errorText = await res.text();
+      throw new Error(errorText || `上传失败: ${res.status}`);
+    }
+    return res.json();
+  },
 
   deleteDocument: (id: string) =>
     request(`/api/documents/${id}`, { method: "DELETE" }),

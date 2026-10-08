@@ -81,6 +81,20 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
     },
   });
 
+  /** 根据文件扩展名推断 MIME type，解决浏览器打印导出 PDF 时 file.type 为空的问题 */
+  function inferFileType(file: File): File {
+    if (file.type) return file;
+    const ext = file.name.split(".").pop()?.toLowerCase();
+    const mimeMap: Record<string, string> = {
+      pdf: "application/pdf",
+      md: "text/markdown",
+      txt: "text/plain",
+    };
+    const mime = ext ? mimeMap[ext] : undefined;
+    if (!mime) return file;
+    return new File([file], file.name, { type: mime });
+  }
+
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await apiClient.deleteDocument(id);
@@ -93,9 +107,10 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
   });
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const raw = e.target.files?.[0];
+    if (!raw) return;
 
+    const file = inferFileType(raw);
     const formData = new FormData();
     formData.append("file", file);
     formData.append("knowledgeBaseId", knowledgeBaseId);
@@ -132,6 +147,13 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
             支持 PDF / Markdown / TXT
           </span>
         </Button>
+        {uploadMutation.isError && (
+          <p className="text-xs text-destructive">
+            {uploadMutation.error instanceof Error
+              ? uploadMutation.error.message
+              : "上传失败，请重试"}
+          </p>
+        )}
       </div>
 
       {/* 列表 */}

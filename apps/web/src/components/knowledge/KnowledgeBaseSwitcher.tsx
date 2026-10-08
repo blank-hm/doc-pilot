@@ -74,10 +74,16 @@ export function KnowledgeBaseSwitcher() {
     mutationFn: async (id: string) => {
       await apiClient.deleteKnowledgeBase(id);
     },
-    onSuccess: () => {
+    onSuccess: (_data, deletedId) => {
+      // 从缓存中过滤已删除的知识库，避免读到 stale 数据
+      const cached = queryClient.getQueryData<KnowledgeBase[]>([
+        "knowledge-bases",
+      ]);
+      const remaining = cached?.filter((kb) => kb.id !== deletedId) ?? [];
       queryClient.invalidateQueries({ queryKey: ["knowledge-bases"] });
-      if (currentKnowledgeBase) {
-        setCurrentKnowledgeBase(null);
+      // 仅在删除的是当前选中知识库时才更新选中状态
+      if (currentKnowledgeBase?.id === deletedId) {
+        setCurrentKnowledgeBase(remaining.length > 0 ? remaining[0] : null);
       }
     },
   });
