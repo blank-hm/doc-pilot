@@ -5,8 +5,8 @@ export default defineConfig({
   format: ["esm"],
   target: "es2022",
   outDir: "dist",
-  // 将 node 内置模块标记为外部依赖
-  external: [/^node:/],
+  // 将 node 内置模块以及含原生/Worker 组件的依赖标记为外部依赖
+  external: [/^node:/, "tesseract.js", "@napi-rs/canvas"],
   // 强制打包 workspace 包
   noExternal: ["@doc-pilot/shared"],
   // 不生成类型定义文件

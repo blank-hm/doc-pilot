@@ -119,23 +119,21 @@ export function DocumentList({ knowledgeBaseId }: DocumentListProps) {
 
     const file = inferFileType(raw);
 
-    // PDF 文件需要先检测是否为扫描件
+    // PDF 文件需要先检测是否为扫描件，扫描件会走 OCR 识别流程（耗时较长）
     if (file.type === "application/pdf") {
       setIsDetecting(true);
       try {
         const scanResult = await detectScannedPdf(file);
-        if (scanResult.isScanned) {
-          setScanError(`暂不支持扫描件：${scanResult.reason}`);
-          setIsDetecting(false);
-          // 清空 file input，允许重新选择
-          if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-          }
-          return;
+        if (scanResult.isScanned && scanResult.confidence >= 0.9) {
+          // 扫描件允许上传，后端会走 OCR 识别，但提示用户耗时较长
+          setScanError(
+            `检测到扫描件 PDF，将使用 OCR 文字识别处理，耗时可能较长：${scanResult.reason}`
+          );
+          // 不阻止上传，继续执行
         }
       } catch (error) {
         console.error("PDF scan detection failed:", error);
-        // 检测失败时继续上传，让后端兜底
+        // 检测失败时继续上传，让后端兆底
       }
       setIsDetecting(false);
     }

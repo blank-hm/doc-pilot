@@ -121,24 +121,17 @@ documents.post("/upload", async (c) => {
     headerHex: buffer.slice(0, 10).toString("hex")
   }, "file converted to buffer");
 
-  // PDF 扫描件检测：浏览器导出的 PDF 可能是扫描件（纯图片），暂不支持
-  // 只有高置信度（>= 0.9）才拒绝，避免误判浏览器打印的 PDF
+  // PDF 扫描件检测：检测是否为扫描件（纯图片），后续走 OCR 识别流程
+  let isScannedPdf = false;
   if (effectiveType === "application/pdf") {
     log.info({ fileSize: buffer.length, fileName: file.name }, "starting PDF scan detection");
     const scanResult = await detectScannedPdf(buffer);
     log.info({ scanResult }, "PDF scan detection result");
     if (scanResult.confidence >= 0.9) {
-      log.warn(
+      isScannedPdf = true;
+      log.info(
         { filename: file.name, confidence: scanResult.confidence, reason: scanResult.reason },
-        "scanned PDF detected, rejecting"
-      );
-      return c.json(
-        {
-          success: false,
-          error: `暂不支持扫描件 PDF：${scanResult.reason}。请使用包含可提取文本的 PDF 文件。`,
-          isScanned: true,
-        },
-        415
+        "scanned PDF detected, will use OCR processing"
       );
     }
   }
@@ -155,8 +148,8 @@ documents.post("/upload", async (c) => {
     },
   });
 
-  // 异步处理（不阻塞响应）
-  processDocument(doc.id, buffer, effectiveType, splitStrategy as SplitStrategy).catch((err) =>
+  // 异步处理（不阻塞响应）：扫描件传递 isScanned 标记，走 OCR 识别流程
+  processDocument(doc.id, buffer, effectiveType, splitStrategy as SplitStrategy, isScannedPdf).catch((err) =>
     log.error({ err, documentId: doc.id }, "async document processing failed")
   );
 

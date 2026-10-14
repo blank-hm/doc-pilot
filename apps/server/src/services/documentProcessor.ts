@@ -4,10 +4,103 @@ import { splitStructuredChunks } from "../pipeline/textSplitter.js";
 import { semanticSplit } from "../pipeline/semanticSplitter.js";
 import { generateEmbeddings } from "./embeddingService.js";
 import { storeEmbeddingsBatch } from "../pipeline/vectorStore.js";
+import { ocrScannedPdf } from "../pipeline/pdfOcrExtractor.js";
 import { createChildLogger } from "../lib/logger.js";
 import type { SplitStrategy } from "@doc-pilot/shared";
 
 const log = createChildLogger("documentProcessor");
+
+/** chunk 切分结果的统一类型 */
+interface ProcessedChunk {
+  content: string;
+  type: string;
+  index: number;
+  metadata?: Record<string, unknown>;
+}
+
+/**
+ * 将切分后的 chunks 生成 embedding 并持久化到数据库。
+ * 抽取为独立函数，供普通解析和 OCR 两条路径复用。
+ */
+async function persistChunksAndEmbeddings(
+  documentId: string,
+  chunks: ProcessedChunk[],
+  splitStrategy: SplitStrategy,
+  docLog: any,
+  extraLogMeta?: Record<string, unknown>
+): Promise<void> {
+  // 先在事务外生成 embedding（耗时网络调用），失败则不写入任何 chunk
+  docLog.info({ chunkCount: chunks.length }, "generating embeddings");
+  const embeddings = await generateEmbeddings(
+    chunks.map((c) => c.content)
+  );
+  if (embeddings.length !== chunks.length) {
+    throw new Error(
+      `embedding count mismatch: got ${embeddings.length}, expected ${chunks.length}`
+    );
+  }
+
+  // chunkIndex -> embedding 映射，用于写回时按 chunkIndex 对齐
+  const embeddingByIndex = new Map<number, number[]>(
+    chunks.map((c, i) => [c.index, embeddings[i]])
+  );
+
+  docLog.info("persisting chunks and embeddings in a transaction");
+  await prisma.$transaction(
+    async (tx) => {
+      // 清理可能残留的旧 chunk（同一文档重处理时幂等）
+      await tx.documentChunk.deleteMany({ where: { documentId } });
+
+      // 批量插入 chunk 记录（不含 embedding 列，该列为 Unsupported 类型）
+      await tx.documentChunk.createMany({
+        data: chunks.map((chunk) => ({
+          documentId,
+          content: chunk.content,
+          chunkIndex: chunk.index,
+          metadata: chunk.metadata || chunk.type ? {
+            type: chunk.type,
+            ...chunk.metadata,
+          } : undefined,
+        })),
+      });
+
+      // 读回刚插入的 chunk id，按 chunkIndex 与 embedding 对齐
+      const created = await tx.documentChunk.findMany({
+        where: { documentId },
+        orderBy: { chunkIndex: "asc" },
+        select: { id: true, chunkIndex: true },
+      });
+      const ids: string[] = [];
+      const vectors: number[][] = [];
+      for (const row of created) {
+        const vec = embeddingByIndex.get(row.chunkIndex);
+        if (vec) {
+          ids.push(row.id);
+          vectors.push(vec);
+        }
+      }
+
+      // 一条 UPDATE 批量写入全部 embedding
+      await storeEmbeddingsBatch(tx, ids, vectors);
+
+      await tx.document.update({
+        where: { id: documentId },
+        data: {
+          status: "ready",
+          chunkCount: chunks.length,
+          splitStrategy,
+        },
+      });
+    },
+    // 大文档写入可能超过默认 5s，适当放宽事务超时
+    { timeout: 60_000, maxWait: 10_000 }
+  );
+
+  docLog.info({
+    chunkCount: chunks.length,
+    ...extraLogMeta,
+  }, "document processing complete");
+}
 
 /**
  * 处理已上传的文档：
@@ -24,10 +117,48 @@ export async function processDocument(
   documentId: string,
   buffer: Buffer,
   fileType: string,
-  splitStrategy: SplitStrategy = "recursive"
+  splitStrategy: SplitStrategy = "recursive",
+  isScanned: boolean = false
 ): Promise<void> {
-  const docLog = log.child({ documentId, splitStrategy });
+  const docLog = log.child({ documentId, splitStrategy, isScanned });
   try {
+    // 扫描件走 OCR 分支：用 Tesseract 识别图片中的文字
+    if (isScanned && fileType === "application/pdf") {
+      docLog.info("scanned PDF detected, starting OCR extraction");
+      const ocrResult = await ocrScannedPdf(buffer);
+      docLog.info({
+        textLength: ocrResult.text.length,
+        pageCount: ocrResult.pageCount,
+        avgConfidence: ocrResult.averageConfidence.toFixed(3),
+      }, "OCR extraction complete");
+
+      if (ocrResult.text.trim().length === 0) {
+        await prisma.document.update({
+          where: { id: documentId },
+          data: {
+            status: "failed",
+            errorMessage: "OCR 识别后未提取到任何文本内容，可能是纯图片 PDF 或图片质量过低。",
+          },
+        });
+        return;
+      }
+
+      // OCR 文本作为纯文本处理，按段落分割
+      const paragraphs = ocrResult.text
+        .split(/\n\s*\n/)
+        .filter(p => p.trim().length > 0);
+      const chunks = paragraphs.map((content, i) => ({
+        content: content.trim(),
+        type: "text" as const,
+        index: i,
+        metadata: { ocrProcessed: true, ocrConfidence: ocrResult.averageConfidence },
+      }));
+
+      docLog.info({ chunkCount: chunks.length }, "OCR text split into chunks");
+      await persistChunksAndEmbeddings(documentId, chunks, splitStrategy, docLog);
+      return;
+    }
+
     docLog.info({ fileType }, "parsing document");
     const parseResult = await parseDocumentStructured(buffer, fileType);
     docLog.info({ 
@@ -69,77 +200,9 @@ export async function processDocument(
       return;
     }
 
-    // 先在事务外生成 embedding（耗时网络调用），失败则不写入任何 chunk
-    docLog.info({ chunkCount: chunks.length }, "generating embeddings");
-    const embeddings = await generateEmbeddings(
-      chunks.map((c) => c.content)
-    );
-    if (embeddings.length !== chunks.length) {
-      throw new Error(
-        `embedding count mismatch: got ${embeddings.length}, expected ${chunks.length}`
-      );
-    }
-
-    // chunkIndex -> embedding 映射，用于写回时按 chunkIndex 对齐
-    const embeddingByIndex = new Map<number, number[]>(
-      chunks.map((c, i) => [c.index, embeddings[i]])
-    );
-
-    docLog.info("persisting chunks and embeddings in a transaction");
-    await prisma.$transaction(
-      async (tx) => {
-        // 清理可能残留的旧 chunk（同一文档重处理时幂等）
-        await tx.documentChunk.deleteMany({ where: { documentId } });
-
-        // 批量插入 chunk 记录（不含 embedding 列，该列为 Unsupported 类型）
-        await tx.documentChunk.createMany({
-          data: chunks.map((chunk) => ({
-            documentId,
-            content: chunk.content,
-            chunkIndex: chunk.index,
-            metadata: chunk.metadata || chunk.type ? {
-              type: chunk.type,
-              ...chunk.metadata,
-            } : undefined,
-          })),
-        });
-
-        // 读回刚插入的 chunk id，按 chunkIndex 与 embedding 对齐
-        const created = await tx.documentChunk.findMany({
-          where: { documentId },
-          orderBy: { chunkIndex: "asc" },
-          select: { id: true, chunkIndex: true },
-        });
-        const ids: string[] = [];
-        const vectors: number[][] = [];
-        for (const row of created) {
-          const vec = embeddingByIndex.get(row.chunkIndex);
-          if (vec) {
-            ids.push(row.id);
-            vectors.push(vec);
-          }
-        }
-
-        // 一条 UPDATE 批量写入全部 embedding
-        await storeEmbeddingsBatch(tx, ids, vectors);
-
-        await tx.document.update({
-          where: { id: documentId },
-          data: {
-            status: "ready",
-            chunkCount: chunks.length,
-            splitStrategy,
-          },
-        });
-      },
-      // 大文档写入可能超过默认 5s，适当放宽事务超时
-      { timeout: 60_000, maxWait: 10_000 }
-    );
-
-    docLog.info({ 
-      chunkCount: chunks.length,
+    await persistChunksAndEmbeddings(documentId, chunks as ProcessedChunk[], splitStrategy, docLog, {
       tableCount: parseResult.metadata.tableCount,
-    }, "document processing complete");
+    });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
     docLog.error({ err: error, errorMessage }, "failed to process document");

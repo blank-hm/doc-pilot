@@ -33,7 +33,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/server/package.json apps/server/
 
-# 仅安装生产依赖
+# 仅安装生产依赖（@napi-rs/canvas 含预编译二进制，无需系统编译工具）
 RUN pnpm install --frozen-lockfile --prod --filter @doc-pilot/server --filter @doc-pilot/shared
 
 # 复制构建产物
