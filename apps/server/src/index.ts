@@ -56,6 +56,11 @@ app.get("/api/knowledge-bases", async (c) => {
 });
 
 app.post("/api/knowledge-bases", async (c) => {
+  const userId = c.get("userId");
+  if (!userId) {
+    return c.json({ success: false, error: "未提供认证令牌" }, 401);
+  }
+
   const body = await c.req.json();
   const { name, description } = body;
 
@@ -64,7 +69,7 @@ app.post("/api/knowledge-bases", async (c) => {
   }
 
   const kb = await prisma.knowledgeBase.create({
-    data: { name, description },
+    data: { name, description, userId },
   });
 
   return c.json(
