@@ -62,13 +62,14 @@ export default function Home() {
     };
   }, [mounted, checkAuth]);
 
-  // 未登录（含登出、token 过期）时清空查询缓存与会话消息，避免残留上一个账号的数据
+  // 登出或登录态失效后清空查询缓存、会话消息与选中知识库，避免泄露上一个账号的数据
   useEffect(() => {
-    if (!user) {
-      queryClient.clear();
-      useChatStore.getState().resetChat();
-    }
-  }, [user, queryClient]);
+    if (!authReady || user) return;
+    queryClient.clear();
+    useChatStore.getState().resetChat();
+    useChatStore.getState().setCurrentKnowledgeBase(null);
+    useChatStore.getState().setCurrentConversation(null);
+  }, [authReady, user, queryClient]);
 
   // 全局键盘快捷键
   useHotkeys();
@@ -138,8 +139,8 @@ export default function Home() {
         </main>
       </div>
 
-      {/* 日志与可观测性抽屉 */}
-      <LogsDrawer />
+      {/* 日志与可观测性抽屉（全局数据，仅管理员渲染） */}
+      {user.role === "admin" && <LogsDrawer />}
     </div>
   );
 }

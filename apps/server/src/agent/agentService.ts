@@ -172,7 +172,7 @@ export async function* streamAgentChat(
         agentLog.info({ toolName, args }, "executing tool call");
 
         const toolStart = Date.now();
-        const result = await executeTool(toolName, args);
+        const result = await executeTool(toolName, args, userId);
         const toolDuration = Date.now() - toolStart;
 
         agentLog.info({ toolName, duration: toolDuration }, "tool call completed");

@@ -4,6 +4,8 @@ import { processDocument } from "../services/documentProcessor.js";
 import { createChildLogger } from "../lib/logger.js";
 import { detectScannedPdf } from "../pipeline/pdfScannerDetector.js";
 import { type FileUploadEnv } from "../middleware/file-upload.js";
+import type { AuthEnv } from "../middleware/auth.js";
+import { findOwnedKnowledgeBase } from "../lib/ownership.js";
 import {
   SUPPORTED_FILE_TYPES,
   MAX_FILE_SIZE,
@@ -14,13 +16,19 @@ import {
 
 const log = createChildLogger("documents-route");
 
-const documents = new Hono<FileUploadEnv>();
+const documents = new Hono<FileUploadEnv & AuthEnv>();
 
 // 列出某个知识库的文档
 documents.get("/", async (c) => {
   const knowledgeBaseId = c.req.query("knowledgeBaseId");
   if (!knowledgeBaseId) {
     return c.json({ success: false, error: "knowledgeBaseId is required" }, 400);
+  }
+
+  // 数据隔离：只能访问自己知识库下的文档
+  const kb = await findOwnedKnowledgeBase(c.get("userId"), knowledgeBaseId);
+  if (!kb) {
+    return c.json({ success: false, error: "知识库不存在" }, 404);
   }
 
   const docs = await prisma.document.findMany({
@@ -64,6 +72,12 @@ documents.post("/upload", async (c) => {
 
   if (!fileData || !knowledgeBaseId) {
     return c.json({ success: false, error: "file and knowledgeBaseId are required" }, 400);
+  }
+
+  // 数据隔离：只能向自己的知识库上传文档
+  const kb = await findOwnedKnowledgeBase(c.get("userId"), knowledgeBaseId);
+  if (!kb) {
+    return c.json({ success: false, error: "知识库不存在" }, 404);
   }
 
   const buffer = fileData.buffer;
@@ -173,9 +187,13 @@ documents.post("/upload", async (c) => {
 documents.delete("/:id", async (c) => {
   const id = c.req.param("id");
 
-  await prisma.document.delete({
-    where: { id },
+  // 数据隔离：只能删除自己知识库下的文档
+  const result = await prisma.document.deleteMany({
+    where: { id, knowledgeBase: { userId: c.get("userId") } },
   });
+  if (result.count === 0) {
+    return c.json({ success: false, error: "Document not found" }, 404);
+  }
 
   return c.json({ success: true });
 });
@@ -184,8 +202,8 @@ documents.delete("/:id", async (c) => {
 documents.get("/:id/chunks", async (c) => {
   const documentId = c.req.param("id");
 
-  const doc = await prisma.document.findUnique({
-    where: { id: documentId },
+  const doc = await prisma.document.findFirst({
+    where: { id: documentId, knowledgeBase: { userId: c.get("userId") } },
     select: { id: true, filename: true, fileType: true, fileSize: true, status: true, chunkCount: true },
   });
 

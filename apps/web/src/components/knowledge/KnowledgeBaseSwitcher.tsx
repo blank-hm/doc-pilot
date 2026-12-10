@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api-client";
 import { useChatStore } from "@/stores/chatStore";
@@ -42,7 +42,11 @@ import type { KnowledgeBase } from "@doc-pilot/shared";
 /** 顶栏下拉菜单，用于切换/创建/删除知识库。 */
 export function KnowledgeBaseSwitcher() {
   const queryClient = useQueryClient();
-  const { currentKnowledgeBase, setCurrentKnowledgeBase } = useChatStore();
+  const {
+    currentKnowledgeBase,
+    setCurrentKnowledgeBase,
+    setCurrentConversation,
+  } = useChatStore();
   const { kbCreateOpen, setKbCreateOpen } = useUiStore();
   const [newKBName, setNewKBName] = useState("");
   const [newKBDesc, setNewKBDesc] = useState("");
@@ -54,6 +58,24 @@ export function KnowledgeBaseSwitcher() {
       return res.data as KnowledgeBase[];
     },
   });
+
+  // 数据隔离兜底：持久化的当前知识库如果不在当前用户的列表中（如切换账号），
+  // 清除选中状态避免访问他人数据
+  useEffect(() => {
+    if (!knowledgeBases) return;
+    if (
+      currentKnowledgeBase &&
+      !knowledgeBases.some((kb) => kb.id === currentKnowledgeBase.id)
+    ) {
+      setCurrentKnowledgeBase(knowledgeBases[0] ?? null);
+      setCurrentConversation(null);
+    }
+  }, [
+    knowledgeBases,
+    currentKnowledgeBase,
+    setCurrentKnowledgeBase,
+    setCurrentConversation,
+  ]);
 
   const createMutation = useMutation({
     mutationFn: async (data: { name: string; description?: string }) => {

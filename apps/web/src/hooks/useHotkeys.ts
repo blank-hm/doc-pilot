@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useChatStore } from "@/stores/chatStore";
 import { useUiStore } from "@/stores/uiStore";
+import { useAuthStore } from "@/stores/authStore";
 import { apiClient } from "@/lib/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Conversation } from "@doc-pilot/shared";
@@ -17,6 +18,7 @@ import type { Conversation } from "@doc-pilot/shared";
 export function useHotkeys() {
   const { currentKnowledgeBase, setCurrentConversation } = useChatStore();
   const { setLogsOpen, logsOpen } = useUiStore();
+  const role = useAuthStore((s) => s.user?.role);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -40,10 +42,10 @@ export function useHotkeys() {
         }
       }
 
-      // Cmd+Shift+L：切换日志抽屉
+      // Cmd+Shift+L：切换日志抽屉（日志包含全局数据，仅管理员可用）
       if (mod && e.shiftKey && e.key === "l") {
         e.preventDefault();
-        setLogsOpen(!logsOpen);
+        if (role === "admin") setLogsOpen(!logsOpen);
       }
 
       // Cmd+K：聚焦侧边栏搜索输入框
@@ -58,5 +60,5 @@ export function useHotkeys() {
 
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [currentKnowledgeBase, setCurrentConversation, setLogsOpen, logsOpen, queryClient]);
+  }, [currentKnowledgeBase, setCurrentConversation, setLogsOpen, logsOpen, role, queryClient]);
 }

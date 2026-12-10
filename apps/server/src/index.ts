@@ -59,7 +59,10 @@ app.route("/api/health", health);
  * 知识库 CRUD
  */
 app.get("/api/knowledge-bases", async (c) => {
+  // 数据隔离：仅返回当前用户拥有的知识库
+  const userId = c.get("userId");
   const kbs = await prisma.knowledgeBase.findMany({
+    where: { userId },
     orderBy: { createdAt: "desc" },
   });
 
@@ -106,7 +109,16 @@ app.post("/api/knowledge-bases", async (c) => {
 
 app.delete("/api/knowledge-bases/:id", async (c) => {
   const id = c.req.param("id");
-  await prisma.knowledgeBase.delete({ where: { id } });
+  const userId = c.get("userId");
+
+  // 数据隔离：只能删除自己的知识库（deleteMany 便于原子地限定归属条件）
+  const result = await prisma.knowledgeBase.deleteMany({
+    where: { id, userId },
+  });
+  if (result.count === 0) {
+    return c.json({ success: false, error: "知识库不存在" }, 404);
+  }
+
   return c.json({ success: true });
 });
 

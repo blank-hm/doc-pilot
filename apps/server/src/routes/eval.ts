@@ -27,12 +27,14 @@ import {
 } from "@doc-pilot/shared";
 import { prisma } from "../db/client.js";
 import { createChildLogger } from "../lib/logger.js";
+import type { AuthEnv } from "../middleware/auth.js";
+import { findOwnedKnowledgeBase, findOwnedDocument } from "../lib/ownership.js";
 import { splitText } from "../pipeline/textSplitter.js";
 import { semanticSplit, analyzeSemanticSplit } from "../pipeline/semanticSplitter.js";
 
 const log = createChildLogger("eval");
 
-const evalRoutes = new Hono();
+const evalRoutes = new Hono<AuthEnv>();
 
 /** 单个 chunk 结果，含完整的检索诊断信息 */
 interface EvalChunkResult {
@@ -82,6 +84,12 @@ evalRoutes.get("/retrieval", async (c) => {
       { success: false, error: "query and knowledgeBaseId are required" },
       400
     );
+  }
+
+  // 数据隔离：只能评估自己知识库的检索结果
+  const kb = await findOwnedKnowledgeBase(c.get("userId"), knowledgeBaseId);
+  if (!kb) {
+    return c.json({ success: false, error: "知识库不存在" }, 404);
   }
 
   log.info({ query, knowledgeBaseId, topK, strategy }, "eval retrieval request");
@@ -436,6 +444,13 @@ evalRoutes.get("/cases", async (c) => {
       400
     );
   }
+
+  // 数据隔离：只能查看自己知识库的评估用例
+  const kb = await findOwnedKnowledgeBase(c.get("userId"), knowledgeBaseId);
+  if (!kb) {
+    return c.json({ success: false, error: "知识库不存在" }, 404);
+  }
+
   const cases = await prisma.evalCase.findMany({
     where: { knowledgeBaseId },
     orderBy: { createdAt: "asc" },
@@ -455,6 +470,13 @@ evalRoutes.post("/cases", async (c) => {
       400
     );
   }
+
+  // 数据隔离：只能向自己的知识库添加评估用例
+  const kb = await findOwnedKnowledgeBase(c.get("userId"), body.knowledgeBaseId);
+  if (!kb) {
+    return c.json({ success: false, error: "知识库不存在" }, 404);
+  }
+
   const created = await prisma.evalCase.create({
     data: {
       knowledgeBaseId: body.knowledgeBaseId,
@@ -473,7 +495,15 @@ evalRoutes.post("/cases", async (c) => {
  */
 evalRoutes.delete("/cases/:id", async (c) => {
   const id = c.req.param("id");
-  await prisma.evalCase.delete({ where: { id } });
+
+  // 数据隔离：只能删除自己知识库的评估用例
+  const result = await prisma.evalCase.deleteMany({
+    where: { id, knowledgeBase: { userId: c.get("userId") } },
+  });
+  if (result.count === 0) {
+    return c.json({ success: false, error: "评估用例不存在" }, 404);
+  }
+
   return c.json({ success: true });
 });
 
@@ -499,6 +529,13 @@ evalRoutes.post("/metrics", async (c) => {
         400
       );
     }
+
+    // 数据隔离：只能评估自己知识库的 golden set
+    const kb = await findOwnedKnowledgeBase(c.get("userId"), knowledgeBaseId);
+    if (!kb) {
+      return c.json({ success: false, error: "知识库不存在" }, 404);
+    }
+
     const topK = body.topK && body.topK > 0 ? body.topK : TOP_K;
     const wantJudge = !!body.judge;
 
@@ -620,11 +657,8 @@ evalRoutes.post("/chunk-compare", async (c) => {
       );
     }
 
-    // 读取文档及其 chunks
-    const doc = await prisma.document.findUnique({
-      where: { id: documentId },
-      select: { id: true, filename: true, status: true },
-    });
+    // 读取文档及其 chunks（数据隔离：只能对比自己知识库下的文档）
+    const doc = await findOwnedDocument(c.get("userId"), documentId);
     if (!doc) {
       return c.json({ success: false, error: "Document not found" }, 404);
     }

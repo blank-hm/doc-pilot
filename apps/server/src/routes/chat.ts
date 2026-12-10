@@ -4,17 +4,29 @@ import { prisma } from "../db/client.js";
 import { streamChat, generateConversationTitle } from "../services/chatService.js";
 import { analyzeQuery } from "../services/queryClarifier.js";
 import { createChildLogger } from "../lib/logger.js";
+import type { AuthEnv } from "../middleware/auth.js";
+import {
+  findOwnedKnowledgeBase,
+  findOwnedConversation,
+  findOwnedMessage,
+} from "../lib/ownership.js";
 import type { Message, Conversation } from "@doc-pilot/shared";
 
 const log = createChildLogger("chat-route");
 
-const chat = new Hono();
+const chat = new Hono<AuthEnv>();
 
 // 列出某个知识库的对话
 chat.get("/conversations", async (c) => {
   const knowledgeBaseId = c.req.query("knowledgeBaseId");
   if (!knowledgeBaseId) {
     return c.json({ success: false, error: "knowledgeBaseId is required" }, 400);
+  }
+
+  // 数据隔离：只能查看自己知识库下的对话
+  const kb = await findOwnedKnowledgeBase(c.get("userId"), knowledgeBaseId);
+  if (!kb) {
+    return c.json({ success: false, error: "知识库不存在" }, 404);
   }
 
   const conversations = await prisma.conversation.findMany({
@@ -40,6 +52,12 @@ chat.post("/conversations", async (c) => {
     return c.json({ success: false, error: "knowledgeBaseId is required" }, 400);
   }
 
+  // 数据隔离：只能在自己知识库下新建对话
+  const kb = await findOwnedKnowledgeBase(c.get("userId"), knowledgeBaseId);
+  if (!kb) {
+    return c.json({ success: false, error: "知识库不存在" }, 404);
+  }
+
   const conversation = await prisma.conversation.create({
     data: { knowledgeBaseId },
   });
@@ -58,7 +76,13 @@ chat.post("/conversations", async (c) => {
 chat.delete("/conversations/:id", async (c) => {
   const id = c.req.param("id");
 
-  await prisma.conversation.delete({ where: { id } });
+  // 数据隔离：只能删除自己知识库下的对话
+  const result = await prisma.conversation.deleteMany({
+    where: { id, knowledgeBase: { userId: c.get("userId") } },
+  });
+  if (result.count === 0) {
+    return c.json({ success: false, error: "对话不存在" }, 404);
+  }
 
   return c.json({ success: true });
 });
@@ -66,6 +90,12 @@ chat.delete("/conversations/:id", async (c) => {
 // 获取某个对话的消息
 chat.get("/conversations/:id/messages", async (c) => {
   const id = c.req.param("id");
+
+  // 数据隔离：只能读取自己对话的消息
+  const conversation = await findOwnedConversation(c.get("userId"), id);
+  if (!conversation) {
+    return c.json({ success: false, error: "对话不存在" }, 404);
+  }
 
   const messages = await prisma.message.findMany({
     where: { conversationId: id },
@@ -97,6 +127,12 @@ chat.post("/conversations/:id/messages", async (c) => {
 
   if (!message) {
     return c.json({ success: false, error: "message is required" }, 400);
+  }
+
+  // 数据隔离：只能向自己的对话发送消息
+  const ownedConversation = await findOwnedConversation(c.get("userId"), conversationId);
+  if (!ownedConversation) {
+    return c.json({ success: false, error: "对话不存在" }, 404);
   }
 
   // 如果不跳过澄清，先分析问题完整性
@@ -272,7 +308,8 @@ chat.patch("/messages/:id/feedback", async (c) => {
     return c.json({ success: false, error: "feedback must be 'positive', 'negative', or null" }, 400);
   }
 
-  const message = await prisma.message.findUnique({ where: { id: messageId } });
+  // 数据隔离：只能反馈自己对话中的消息
+  const message = await findOwnedMessage(c.get("userId"), messageId);
   if (!message) {
     return c.json({ success: false, error: "Message not found" }, 404);
   }
@@ -302,6 +339,12 @@ chat.get("/feedback/stats", async (c) => {
   const knowledgeBaseId = c.req.query("knowledgeBaseId");
   if (!knowledgeBaseId) {
     return c.json({ success: false, error: "knowledgeBaseId is required" }, 400);
+  }
+
+  // 数据隔离：只能查看自己知识库的反馈统计
+  const kb = await findOwnedKnowledgeBase(c.get("userId"), knowledgeBaseId);
+  if (!kb) {
+    return c.json({ success: false, error: "知识库不存在" }, 404);
   }
 
   const [positive, negative, total] = await Promise.all([

@@ -16,6 +16,12 @@ const log = createChildLogger("agent-tools");
 // 工具定义
 // ============================================================
 
+/** 工具执行上下文：由路由层注入可信的当前用户身份，
+ *  避免把 userId / 知识库归属判断交给 LLM 提供的参数。 */
+export interface ToolContext {
+  userId: string;
+}
+
 /** 知识库检索工具：在指定知识库中进行 RAG 检索 */
 const searchKnowledgeBase = {
   definition: {
@@ -40,9 +46,19 @@ const searchKnowledgeBase = {
       },
     },
   },
-  execute: async (args: { knowledge_base_id: string; query: string }) => {
+  execute: async (args: { knowledge_base_id: string; query: string }, ctx: ToolContext) => {
     log.info({ kbId: args.knowledge_base_id, query: args.query }, "executing knowledge base search");
-    const results = await retrieveContext(args.query, args.knowledge_base_id);
+
+    // 数据隔离：仅允许检索当前用户自己的知识库，不信任 LLM 传入的归属信息
+    const kb = await prisma.knowledgeBase.findFirst({
+      where: { id: args.knowledge_base_id, userId: ctx.userId },
+      select: { id: true },
+    });
+    if (!kb) {
+      return "知识库不存在或无权访问。请先调用 list_knowledge_bases 获取可访问的知识库。";
+    }
+
+    const results = await retrieveContext(args.query, kb.id);
     if (results.length === 0) {
       return "未在知识库中找到相关信息。";
     }
@@ -55,7 +71,7 @@ const searchKnowledgeBase = {
   },
 };
 
-/** 列出知识库工具：获取用户可访问的知识库列表 */
+/** 列出知识库工具：获取当前用户可访问的知识库列表 */
 const listKnowledgeBases = {
   definition: {
     type: "function" as const,
@@ -64,20 +80,14 @@ const listKnowledgeBases = {
       description: "列出当前用户可访问的所有知识库，返回知识库 ID 和名称。",
       parameters: {
         type: "object",
-        properties: {
-          user_id: {
-            type: "string",
-            description: "用户 ID",
-          },
-        },
-        required: ["user_id"],
+        properties: {},
       },
     },
   },
-  execute: async (args: { user_id: string }) => {
-    log.info({ userId: args.user_id }, "listing knowledge bases");
+  execute: async (_args: Record<string, unknown>, ctx: ToolContext) => {
+    log.info({ userId: ctx.userId }, "listing knowledge bases");
     const bases = await prisma.knowledgeBase.findMany({
-      where: { userId: args.user_id },
+      where: { userId: ctx.userId },
       select: { id: true, name: true, description: true },
       orderBy: { createdAt: "desc" },
     });
@@ -176,10 +186,12 @@ export function getToolDefinitions(): OpenAI.ChatCompletionTool[] {
 /**
  * 执行工具调用。
  * 根据工具名称和参数，调用对应的执行函数并返回结果字符串。
+ * userId 来自已认证的请求上下文，用于校验工具内数据的归属。
  */
 export async function executeTool(
   toolName: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  userId: string
 ): Promise<string> {
   const tool = TOOL_REGISTRY[toolName as ToolName];
   if (!tool) {
@@ -188,7 +200,9 @@ export async function executeTool(
   }
   try {
     // 类型安全地调用执行函数
-    return await (tool.execute as (args: any) => Promise<string>)(args);
+    return await (tool.execute as (args: any, ctx: ToolContext) => Promise<string>)(args, {
+      userId,
+    });
   } catch (err) {
     log.error({ err, toolName }, "tool execution failed");
     return `工具执行失败: ${err instanceof Error ? err.message : "未知错误"}`;

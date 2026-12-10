@@ -107,20 +107,23 @@ export function NavRail({ activeView, onViewChange }: NavRailProps) {
           </TooltipContent>
         </Tooltip>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="rounded-xl"
-              onClick={() => setLogsOpen(true)}
-            >
-              <ScrollText />
-              <span className="sr-only">日志与监控</span>
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="right">日志与监控</TooltipContent>
-        </Tooltip>
+        {/* 日志与监控包含全局数据，仅管理员可见 */}
+        {user?.role === "admin" && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-xl"
+                onClick={() => setLogsOpen(true)}
+              >
+                <ScrollText />
+                <span className="sr-only">日志与监控</span>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right">日志与监控</TooltipContent>
+          </Tooltip>
+        )}
       </div>
     </nav>
   );
