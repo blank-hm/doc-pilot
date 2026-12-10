@@ -14,7 +14,7 @@ import admin from "./routes/admin.js";
 import { prisma } from "./db/client.js";
 import { requestLogger } from "./middleware/request-logger.js";
 import { setupErrorHandler } from "./middleware/error-handler.js";
-import { optionalAuthMiddleware, type AuthEnv } from "./middleware/auth.js";
+import { authMiddleware, type AuthEnv } from "./middleware/auth.js";
 import { fileUploadMiddleware } from "./middleware/file-upload.js";
 import { logger } from "./lib/logger.js";
 
@@ -25,7 +25,25 @@ setupErrorHandler(app);
 
 // 中间件
 app.use("/*", cors());
-app.use("/*", optionalAuthMiddleware);
+
+/**
+ * 公开路径：无需登录即可访问（健康检查 + 登录注册）。
+ * 其余所有 API 一律要求有效 JWT，未登录返回 401。
+ */
+const PUBLIC_PATHS = new Set([
+  "/api/health",
+  "/api/health/db",
+  "/api/auth/login",
+  "/api/auth/register",
+]);
+
+app.use("/api/*", async (c, next) => {
+  // CORS 预检请求不校验登录态
+  if (c.req.method === "OPTIONS" || PUBLIC_PATHS.has(c.req.path)) {
+    return next();
+  }
+  return authMiddleware(c, next);
+});
 
 // 文件上传中间件（必须在 requestLogger 之前，因为 requestLogger 会读取请求体）
 app.use("/api/documents/upload", fileUploadMiddleware);

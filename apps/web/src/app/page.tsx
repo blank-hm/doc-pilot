@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useChatStore } from "@/stores/chatStore";
 import { useUiStore } from "@/stores/uiStore";
 import { useAuthStore } from "@/stores/authStore";
@@ -17,11 +18,10 @@ import { SplitComparePanel } from "@/components/eval/SplitComparePanel";
 import { ChunkInspector } from "@/components/chunks/ChunkInspector";
 import { AgentChatPanel } from "@/components/agent/AgentChatPanel";
 import { AuthPage } from "@/components/auth/AuthPage";
-import { AuthDialog } from "@/components/auth/AuthDialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorBoundary } from "@/components/ui/error-boundary";
 import { Button } from "@/components/ui/button";
-import { Loader2, Database, Bot } from "lucide-react";
+import { Loader2, Database } from "lucide-react";
 
 const VIEW_META: Record<AppView, { title: string; description: string }> = {
   chat: { title: "智能对话", description: "基于知识库内容的 RAG 问答" },
@@ -37,28 +37,53 @@ export default function Home() {
   const [activeView, setActiveView] = useState<AppView>("chat");
   // 避免因持久化的 chat store 导致 SSR/客户端 hydration 不一致
   const [mounted, setMounted] = useState(false);
+  // 登录态恢复完成前先展示加载中，避免已登录用户闪现登录页
+  const [authReady, setAuthReady] = useState(false);
   useEffect(() => setMounted(true), []);
 
+  const queryClient = useQueryClient();
   const { currentKnowledgeBase } = useChatStore();
-  const { setKbCreateOpen, authOpen, setAuthOpen } = useUiStore();
-  const { user, checkAuth, token } = useAuthStore();
+  const { setKbCreateOpen } = useUiStore();
+  const { user, checkAuth } = useAuthStore();
 
-  // 启动时检查认证状态
+  // 启动时恢复登录态：有 token 时向后端校验，校验完成后才能渲染页面
   useEffect(() => {
-    if (mounted && token) {
-      checkAuth();
+    if (!mounted) return;
+    let cancelled = false;
+    const initAuth = async () => {
+      if (localStorage.getItem("auth_token")) {
+        await checkAuth();
+      }
+      if (!cancelled) setAuthReady(true);
+    };
+    void initAuth();
+    return () => {
+      cancelled = true;
+    };
+  }, [mounted, checkAuth]);
+
+  // 未登录（含登出、token 过期）时清空查询缓存与会话消息，避免残留上一个账号的数据
+  useEffect(() => {
+    if (!user) {
+      queryClient.clear();
+      useChatStore.getState().resetChat();
     }
-  }, [mounted, token, checkAuth]);
+  }, [user, queryClient]);
 
   // 全局键盘快捷键
   useHotkeys();
 
-  if (!mounted) {
+  if (!mounted || !authReady) {
     return (
       <div className="flex h-screen items-center justify-center">
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
       </div>
     );
+  }
+
+  // 必须登录才能使用：未登录时整站展示登录页
+  if (!user) {
+    return <AuthPage />;
   }
 
   const meta = VIEW_META[activeView];
@@ -97,17 +122,7 @@ export default function Home() {
           ) : activeView === "chat" ? (
             <ChatWindow />
           ) : activeView === "agent" ? (
-            !user ? (
-              <div className="flex h-full items-center justify-center">
-                <EmptyState
-                  icon={Bot}
-                  title="Agent 模式需要登录"
-                  description="登录后即可使用 Agent 模式，AI 将自主调用工具帮你完成任务"
-                />
-              </div>
-            ) : (
-              <AgentChatPanel />
-            )
+            <AgentChatPanel />
           ) : activeView === "documents" ? (
             <DocumentList knowledgeBaseId={currentKnowledgeBase.id} />
           ) : activeView === "chunks" ? (
@@ -125,9 +140,6 @@ export default function Home() {
 
       {/* 日志与可观测性抽屉 */}
       <LogsDrawer />
-
-      {/* 登录/注册对话框 */}
-      <AuthDialog open={authOpen} onOpenChange={setAuthOpen} />
     </div>
   );
 }

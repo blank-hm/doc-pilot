@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useChatStore } from "@/stores/chatStore";
-import { apiClient, SERVER_URL } from "@/lib/api-client";
+import { apiClient, SERVER_URL, handleUnauthorized } from "@/lib/api-client";
 import { toast } from "@/stores/toastStore";
 
 /** 澄清请求数据结构 */
@@ -56,17 +56,26 @@ export function useChat() {
       setStreamingSources([]);
 
       try {
+        const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
         const res = await fetch(
           `${SERVER_URL}/api/chat/conversations/${currentConversation.id}/messages`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             body: JSON.stringify({ 
               message: content,
               skipClarification,
             }),
           }
         );
+
+        if (res.status === 401) {
+          handleUnauthorized();
+          throw new Error("登录已过期，请重新登录");
+        }
 
         if (!res.ok) throw new Error("Failed to send message");
 

@@ -109,6 +109,9 @@ pnpm dev
 ### Docker 一键部署
 
 ```bash
+# 设置 JWT 签名密钥（必须，用于登录令牌签发与校验）
+export JWT_SECRET="$(openssl rand -hex 32)"
+
 # 启动全部服务（DB + Server + Web）
 docker compose up -d --build
 
@@ -121,6 +124,7 @@ docker compose exec server npx prisma db push
 | 变量 | 说明 | 默认值 |
 |------|------|--------|
 | `DATABASE_URL` | PostgreSQL 连接字符串 | `postgresql://postgres:postgres@localhost:5432/doc_pilot` |
+| `JWT_SECRET` | JWT 签名密钥（生产必须设置） | 内置开发密钥（仅限本地） |
 | `EMBEDDING_API_KEY` | Embedding 服务 API Key | - |
 | `EMBEDDING_BASE_URL` | Embedding 服务地址 | `https://api.siliconflow.cn/v1` |
 | `EMBEDDING_MODEL` | Embedding 模型名 | `BAAI/bge-m3` |

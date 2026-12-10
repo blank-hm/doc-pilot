@@ -21,7 +21,6 @@ import {
   GitCompare,
   Bot,
   LogOut,
-  UserCircle,
 } from "lucide-react";
 
 export type AppView = "chat" | "documents" | "chunks" | "review" | "metrics" | "split-compare" | "agent";
@@ -46,7 +45,6 @@ interface NavRailProps {
 export function NavRail({ activeView, onViewChange }: NavRailProps) {
   const { setLogsOpen } = useUiStore();
   const { user, logout } = useAuthStore();
-  const { setAuthOpen } = useUiStore();
 
   return (
     <nav className="flex h-full w-14 flex-col items-center border-r bg-card py-3">
@@ -88,43 +86,26 @@ export function NavRail({ activeView, onViewChange }: NavRailProps) {
 
       {/* 底部工具 */}
       <div className="mt-auto flex flex-col gap-1">
-        {/* 用户信息 / 登录状态 */}
-        {user ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="rounded-xl"
-                onClick={logout}
-              >
-                <LogOut />
-                <span className="sr-only">退出登录</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              <div className="text-center">
-                <p className="text-xs font-medium">{user.name}</p>
-                <p className="text-xs text-muted-foreground">点击退出</p>
-              </div>
-            </TooltipContent>
-          </Tooltip>
-        ) : (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="rounded-xl"
-                onClick={() => setAuthOpen(true)}
-              >
-                <UserCircle className="h-5 w-5" />
-                <span className="sr-only">登录</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">点击登录</TooltipContent>
-          </Tooltip>
-        )}
+        {/* 用户信息 / 退出登录（进入应用即已登录） */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-xl"
+              onClick={logout}
+            >
+              <LogOut />
+              <span className="sr-only">退出登录</span>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="right">
+            <div className="text-center">
+              <p className="text-xs font-medium">{user?.name}</p>
+              <p className="text-xs text-muted-foreground">点击退出</p>
+            </div>
+          </TooltipContent>
+        </Tooltip>
 
         <Tooltip>
           <TooltipTrigger asChild>

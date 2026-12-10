@@ -165,6 +165,16 @@ const SERVER_URL = process.env.NEXT_PUBLIC_SERVER_URL || "http://localhost:4000"
  */
 export { SERVER_URL };
 
+/**
+ * 登录态失效（401）时的统一处理：清除本地 token 并通知 authStore 登出，
+ * 页面随之回退到登录页。
+ */
+export function handleUnauthorized() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("auth_token");
+  window.dispatchEvent(new Event("auth:unauthorized"));
+}
+
 async function request<T>(
   path: string,
   options?: RequestInit
@@ -183,9 +193,23 @@ async function request<T>(
     ...options,
   });
 
+  // 登录态失效：触发全局登出
+  if (res.status === 401 && token) {
+    handleUnauthorized();
+  }
+
   if (!res.ok) {
-    const error = await res.text();
-    throw new Error(error || `Request failed: ${res.status}`);
+    const errorText = await res.text();
+    let message = errorText.trim() || `Request failed: ${res.status}`;
+    try {
+      const parsed = JSON.parse(errorText.trim());
+      if (parsed?.error || parsed?.message) {
+        message = parsed.error || parsed.message;
+      }
+    } catch {
+      // 不是 JSON，使用原始文本
+    }
+    throw new Error(message);
   }
 
   return res.json();
@@ -209,10 +233,17 @@ export const apiClient = {
     request(`/api/documents?knowledgeBaseId=${knowledgeBaseId}`),
 
   uploadDocument: async (formData: FormData) => {
+    const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
     const res = await fetch(`${SERVER_URL}/api/documents/upload`, {
       method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       body: formData,
     });
+
+    if (res.status === 401) {
+      handleUnauthorized();
+    }
+
     if (!res.ok) {
       // 先读取文本（stream 只能读一次）
       const errorText = await res.text();

@@ -57,7 +57,7 @@ export async function authMiddleware(c: Context<AuthEnv>, next: Next) {
 /**
  * 可选认证中间件。
  * 尝试解析 token，但不强制要求。若 token 有效则注入 userId，否则继续。
- * 用于过渡期：现有功能不因认证未实现而中断。
+ * 适用于无需登录但登录后可增强行为的公开接口。
  */
 export async function optionalAuthMiddleware(c: Context<AuthEnv>, next: Next) {
   const authHeader = c.req.header("Authorization");

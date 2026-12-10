@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore } from "@/stores/chatStore";
-import { apiClient, SERVER_URL } from "@/lib/api-client";
+import { apiClient, SERVER_URL, handleUnauthorized } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -131,6 +131,14 @@ export function AgentChatPanel() {
         }
       );
 
+      if (response.status === 401) {
+        handleUnauthorized();
+        throw new Error("登录已过期，请重新登录");
+      }
+      if (!response.ok) {
+        throw new Error(`Agent 请求失败（HTTP ${response.status}）`);
+      }
+
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
       let assistantContent = "";
@@ -207,7 +215,7 @@ export function AgentChatPanel() {
           m.id === assistantMsgId
             ? {
                 ...m,
-                content: "⚠️ Agent 执行失败，请重试",
+                content: `⚠️ ${err instanceof Error ? err.message : "Agent 执行失败，请重试"}`,
                 isStreaming: false,
               }
             : m

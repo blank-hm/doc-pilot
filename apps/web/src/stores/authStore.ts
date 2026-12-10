@@ -75,3 +75,11 @@ export const useAuthStore = create<AuthState>()(
     }
   )
 );
+
+// 任意请求返回 401 时（由 api-client 的 handleUnauthorized 派发），统一登出，
+// 页面会回退到登录页。
+if (typeof window !== "undefined") {
+  window.addEventListener("auth:unauthorized", () => {
+    useAuthStore.getState().logout();
+  });
+}
